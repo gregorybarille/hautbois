@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 
 // Grows as instruments are added.
-export type InstrumentId = "oboe" | "flute" | "piano" | "guitar";
+export type InstrumentId = "oboe"
+  | "flute"
+  | "piano"
+  | "guitar"
+  | "trumpet"
+  | "horn";
 
 export interface NoteChartProps {
   // French note name taken from this instrument's `notes` list.

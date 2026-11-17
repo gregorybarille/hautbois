@@ -7,7 +7,9 @@
     "oboe": "Hautbois",
     "flute": "Flûte traversière",
     "piano": "Piano",
-    "guitar": "Guitare"
+    "guitar": "Guitare",
+    "trumpet": "Trompette",
+    "horn": "Cor"
   },
   "nav": {
     "home": "Accueil",
