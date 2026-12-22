@@ -30,6 +30,7 @@ import { DECK, parseScaleCardId } from "@/shared/srs/decks";
 import { getCard, loadDeck, shuffle } from "@/shared/srs/scheduler";
 import {
   ALL_TERMS,
+  CHOICE_SKILLS,
   KEYS,
   KEY_BY_NAME,
   Key,
@@ -39,7 +40,6 @@ import {
   Skill,
   keyNotes,
   signatureOf,
-  skillsFor,
 } from "./curriculum";
 import { TUNE_KEYS, alterMelody, drawMelody, inKey } from "./melody";
 
@@ -429,7 +429,7 @@ export function buildQuestion(
   // what they add would otherwise only be offered when it is right.
   const answersAmong = (all: object) => {
     const deck = loadDeck(skill.deck);
-    const offered = skillsFor(instrument)
+    const offered = CHOICE_SKILLS
       .filter((s) => s.deck === skill.deck && s.items.some((id) => getCard(deck, id).reps > 0))
       .map((s) => s.pool ?? s.items)
       .filter((ids) => ids.includes(item))
