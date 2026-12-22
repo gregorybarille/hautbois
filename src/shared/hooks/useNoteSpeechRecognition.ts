@@ -83,7 +83,7 @@ export interface NoteSpeechRecognition {
 export const useNoteSpeechRecognition = (
   onNote: (note: string) => void,
 ): NoteSpeechRecognition => {
-  const [supported, setSupported] = useState(true);
+  const [supported] = useState(() => getSpeechRecognitionAPI() !== undefined);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState("");
@@ -99,10 +99,7 @@ export const useNoteSpeechRecognition = (
 
   useEffect(() => {
     const SpeechRecognitionAPI = getSpeechRecognitionAPI();
-    if (!SpeechRecognitionAPI) {
-      setSupported(false);
-      return;
-    }
+    if (!SpeechRecognitionAPI) return;
 
     const recognition = new SpeechRecognitionAPI();
     recognition.lang = "fr-FR";
