@@ -69,3 +69,63 @@ export function generatePattern(cellTypeIds: string[]): RhythmPattern {
 
   return { beats, cellIds, onsets };
 }
+
+export interface OnsetResult {
+  onset: number;
+  hit: boolean;
+}
+
+export interface TapScore {
+  hits: number;
+  total: number;
+  extra: number;
+  score: number; // hits minus extra taps, never below 0
+  meanErrorMs: number;
+  perOnset: OnsetResult[];
+}
+
+// Score taps (ms from the bar's downbeat) against the expected onsets. The
+// tolerance stays just under the bar's shortest note value (eighth or
+// sixteenth), so playing that much off never counts as right.
+export function scoreTaps(
+  onsets: number[],
+  taps: number[],
+  beatMs: number,
+): TapScore {
+  const hasSixteenths = onsets.some((onset) => !Number.isInteger(onset * 2));
+  const tolerance = Math.min(220, (hasSixteenths ? 0.225 : 0.45) * beatMs);
+  const used = new Set<number>();
+  let errorSum = 0;
+
+  const perOnset = onsets.map((onset) => {
+    const errors = taps.map((tap, i) =>
+      used.has(i) ? Infinity : Math.abs(tap - onset * beatMs),
+    );
+    const best = errors.indexOf(Math.min(...errors));
+    const hit = best >= 0 && errors[best] <= tolerance;
+    if (hit) {
+      used.add(best);
+      errorSum += errors[best];
+    }
+    return { onset, hit };
+  });
+
+  // Extra taps are those beyond the expected number, so a badly timed tap is
+  // not punished twice. Unmatched taps on the last count-in beat or the next
+  // downbeat are just the player keeping time.
+  const barEnd = (BEATS_PER_BAR - 0.125) * beatMs;
+  const inBar = taps.filter(
+    (tap, i) => used.has(i) || (tap >= 0 && tap < barEnd),
+  ).length;
+  const extra = Math.max(0, inBar - onsets.length);
+  const hits = used.size;
+
+  return {
+    hits,
+    total: onsets.length,
+    extra,
+    score: Math.max(0, hits - extra),
+    meanErrorMs: hits ? Math.round(errorSum / hits) : 0,
+    perOnset,
+  };
+}

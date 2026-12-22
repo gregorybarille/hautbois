@@ -68,7 +68,7 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
   // Partition section: staff with the accidental variations inside the box,
   // top-aligned so the score sits high on the page.
   const partition = (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col pt-2">
+    <section className="flex min-w-0 flex-1 flex-col pt-2">
       <MusicScore
         notes={naturalNotes}
         activeNote={currentBaseNote}

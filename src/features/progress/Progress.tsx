@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Flame, CalendarCheck, Music, Ear, Drum, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,10 @@ const Sparkline = ({ values }: { values: number[] }) => {
 export const ProgressView = ({ instrument, onNavigate }: ProgressViewProps) => {
   const { t } = useTranslation();
 
-  const history = useMemo(() => loadHistory(), []);
+  const [history, setHistory] = useState(loadHistory);
+  // The previous screen logs its unfinished round as it unmounts, just after
+  // this one first renders.
+  useEffect(() => setHistory(loadHistory()), []);
   const streak = useMemo(() => currentStreak(history), [history]);
   const today = useMemo(() => sessionsToday(history), [history]);
 

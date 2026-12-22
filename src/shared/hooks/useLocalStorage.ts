@@ -6,7 +6,12 @@ export function useLocalStorage<T>(key: string, defaultValue: T) {
     if (typeof window === "undefined") return defaultValue;
     try {
       const item = window.localStorage.getItem(key);
-      return item ? (JSON.parse(item) as T) : defaultValue;
+      const parsed: unknown = item ? JSON.parse(item) : defaultValue;
+      // Ignore a damaged value of another type (null, object for a list…).
+      return typeof parsed === typeof defaultValue &&
+        Array.isArray(parsed) === Array.isArray(defaultValue)
+        ? (parsed as T)
+        : defaultValue;
     } catch {
       return defaultValue;
     }

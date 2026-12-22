@@ -41,6 +41,7 @@ function scheduleTone(
   frequency: number,
   startAt: number,
   duration: number,
+  output: AudioNode = audio.destination,
 ) {
   const osc = audio.createOscillator();
   const gain = audio.createGain();
@@ -58,15 +59,28 @@ function scheduleTone(
   );
   gain.gain.linearRampToValueAtTime(0, startAt + duration);
 
-  osc.connect(gain).connect(audio.destination);
+  osc.connect(gain).connect(output);
   osc.start(startAt);
   osc.stop(startAt + duration + 0.02);
+}
+
+// Output of the sequence being played, so it can be cut short.
+let sequenceOutput: GainNode | null = null;
+
+export function stopSequence() {
+  sequenceOutput?.gain.setTargetAtTime(
+    0,
+    sequenceOutput.context.currentTime,
+    0.015, // short fade: an instant cut would click
+  );
+  sequenceOutput = null;
 }
 
 // Play one note immediately.
 export function playFrequency(frequency: number, duration = 0.6) {
   const audio = getContext();
   if (!audio) return;
+  stopSequence();
   scheduleTone(audio, frequency, audio.currentTime, duration);
 }
 
@@ -77,7 +91,8 @@ export function playClick(accent = false) {
   scheduleTone(audio, accent ? 1600 : 1100, audio.currentTime, 0.05);
 }
 
-// Play a sequence of frequencies at the given tempo (notes per second).
+// Play a sequence of frequencies at the given tempo (notes per second),
+// replacing any sequence still playing.
 // Returns the total duration in seconds.
 export function playSequence(
   frequencies: number[],
@@ -85,11 +100,15 @@ export function playSequence(
 ): number {
   const audio = getContext();
   if (!audio) return 0;
+  stopSequence();
+  const output = audio.createGain();
+  output.connect(audio.destination);
+  sequenceOutput = output;
   const step = 1 / notesPerSecond;
   const noteDuration = step * 0.9;
   const start = audio.currentTime + 0.05;
   frequencies.forEach((freq, i) => {
-    scheduleTone(audio, freq, start + i * step, noteDuration);
+    scheduleTone(audio, freq, start + i * step, noteDuration, output);
   });
   return frequencies.length * step;
 }

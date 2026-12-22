@@ -1,9 +1,12 @@
-import { ReactNode, useEffect, useRef } from "react";
+import { KeyboardEvent, ReactNode, useEffect, useRef } from "react";
 import { noteStep, parseNote } from "../../music/notes";
 
 interface MusicScoreProps {
   notes: string[];
   activeNote?: string;
+  // Position to keep in view, for staves where a note can appear twice.
+  // Defaults to the position of activeNote.
+  activeIndex?: number;
   onNoteClick?: (note: string) => void;
   darkMode?: boolean;
   // Per-note color override (e.g. quiz status); wins over activeNote color.
@@ -16,6 +19,7 @@ interface MusicScoreProps {
 export const MusicScore = ({
   notes,
   activeNote,
+  activeIndex = activeNote ? notes.indexOf(activeNote) : -1,
   onNoteClick,
   darkMode = false,
   noteColor,
@@ -23,23 +27,6 @@ export const MusicScore = ({
   children,
 }: MusicScoreProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
-
-  // Auto-scroll to active note
-  useEffect(() => {
-    if (activeNote && containerRef.current) {
-      const index = notes.indexOf(activeNote);
-      if (index !== -1) {
-        const element = document.getElementById(`note-${index}`);
-        if (element) {
-          element.scrollIntoView({
-            behavior: "smooth",
-            block: "nearest",
-            inline: "center",
-          });
-        }
-      }
-    }
-  }, [activeNote, notes]);
 
   // Top staff line; pushed down when notes climb past Si Aigu (step -3) so
   // their ledger lines stay inside the box.
@@ -51,6 +38,14 @@ export const MusicScore = ({
 
   const width = START_OFFSET + notes.length * noteSpacing + 40;
   const height = STAFF_Y_START + 110;
+
+  // Center the active note when the staff is wider than the screen.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || activeIndex < 0) return;
+    const x = START_OFFSET + activeIndex * noteSpacing;
+    container.scrollLeft = x - container.clientWidth / 2;
+  }, [activeIndex, noteSpacing]);
 
   // Colors based on mode
   const staffColor = darkMode ? "#64748b" : "#334155"; // slate-500 / slate-700
@@ -167,9 +162,19 @@ export const MusicScore = ({
           return (
             <g
               key={index}
-              id={`note-${index}`}
-              onClick={onNoteClick ? () => onNoteClick(noteName) : undefined}
-              style={onNoteClick ? { cursor: "pointer" } : undefined}
+              {...(onNoteClick && {
+                role: "button",
+                tabIndex: 0,
+                "aria-label": noteName,
+                "aria-pressed": index === activeIndex,
+                style: { cursor: "pointer" },
+                onClick: () => onNoteClick(noteName),
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  onNoteClick(noteName);
+                },
+              })}
             >
               {/* Hit area */}
               {onNoteClick && (

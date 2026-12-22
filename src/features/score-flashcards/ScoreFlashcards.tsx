@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshCw, Mic, MicOff, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,8 @@ import { isAudioSupported, playFrequency } from "../../shared/audio/synth";
 import { useNoteSpeechRecognition } from "../../shared/hooks/useNoteSpeechRecognition";
 import { review, selectPractice } from "../../shared/srs/scheduler";
 import { DECK } from "../../shared/srs/decks";
-import { recordSession } from "../../shared/progress/history";
+import { useRound } from "../../shared/progress/useRound";
+import { useTheme } from "@/shared/theme/ThemeProvider";
 
 // Notes naturelles uniquement (Do, Ré, Mi, Fa, Sol, La, Si)
 const NATURAL_NOTES: string[] = NOTE_BASES;
@@ -44,18 +45,17 @@ interface NoteResult {
 
 export const ScoreFlashcards = () => {
   const { t } = useTranslation();
+  const { theme } = useTheme();
   const audioOk = isAudioSupported();
   const [generatedNotes, setGeneratedNotes] = useState<NoteResult[]>([]);
   const [currentNoteIndex, setCurrentNoteIndex] = useState(0);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
   const [register, setRegister] = useState<Register>("middle");
-  // Ensure each completed round is logged to history exactly once.
-  const recorded = useRef(false);
+  const { add: addToRound, flush: flushRound } = useRound("score");
 
   // Générer 10 notes en privilégiant les notes les moins maîtrisées
   const generateNotes = useCallback(
     (reg: Register = register) => {
-      recorded.current = false;
       const drawn = selectPractice(DECK.notes, NATURAL_NOTES, 10);
       setGeneratedNotes(
         drawn.map((note) => ({
@@ -106,6 +106,7 @@ export const ScoreFlashcards = () => {
 
       // Mettre à jour la répétition espacée (persistée)
       review(DECK.notes, currentNote, isCorrect);
+      addToRound(isCorrect);
 
       // Mettre à jour le score
       setScore((prev) => ({
@@ -116,10 +117,13 @@ export const ScoreFlashcards = () => {
       // Passer à la note suivante directement
       setCurrentNoteIndex((prev) => prev + 1);
     },
-    [currentNoteIndex, generatedNotes],
+    [currentNoteIndex, generatedNotes, addToRound],
   );
 
   const voice = useNoteSpeechRecognition(checkAnswer);
+  const voiceLabel = voice.listening
+    ? "Arrêter la dictée"
+    : "Activer la dictée vocale";
 
   // Calcul de la progression
   const progress = generatedNotes.length
@@ -127,13 +131,12 @@ export const ScoreFlashcards = () => {
     : 0;
   const isComplete = currentNoteIndex >= generatedNotes.length;
 
-  // Log the round to history once it is complete.
+  // End of round: log it and release the microphone, whose button is gone.
   useEffect(() => {
-    if (isComplete && generatedNotes.length > 0 && !recorded.current) {
-      recorded.current = true;
-      recordSession("score", score.correct, generatedNotes.length);
-    }
-  }, [isComplete, generatedNotes.length, score.correct]);
+    if (!isComplete) return;
+    flushRound();
+    if (voice.listening) voice.toggle();
+  }, [isComplete, flushRound, voice]);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-3xl flex-col gap-4">
@@ -208,6 +211,8 @@ export const ScoreFlashcards = () => {
         <MusicScore
           notes={generatedNotes.map((n) => n.pitch)}
           noteSpacing={70}
+          activeIndex={currentNoteIndex}
+          darkMode={theme === "dark"}
           noteColor={(_, index) => {
             if (index === currentNoteIndex) return STATUS_COLORS.current;
             const status = generatedNotes[index]?.status;
@@ -224,6 +229,7 @@ export const ScoreFlashcards = () => {
               <TooltipTrigger asChild>
                 <Button
                   onClick={voice.toggle}
+                  aria-label={voiceLabel}
                   size="icon-lg"
                   disabled={!voice.supported}
                   variant={voice.listening ? "default" : "secondary"}
@@ -241,9 +247,7 @@ export const ScoreFlashcards = () => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {voice.listening
-                  ? "Arrêter la dictée"
-                  : "Activer la dictée vocale"}
+                {voiceLabel}
               </TooltipContent>
             </Tooltip>
 
@@ -252,6 +256,7 @@ export const ScoreFlashcards = () => {
                 <TooltipTrigger asChild>
                   <Button
                     onClick={playCurrent}
+                    aria-label={t("scales.playNote")}
                     size="icon-lg"
                     variant="secondary"
                     className="size-13 rounded-full text-blue-600 dark:text-blue-400"

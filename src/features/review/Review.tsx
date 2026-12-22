@@ -19,6 +19,7 @@ import {
   isAudioSupported,
   playInterval,
   playSequence,
+  stopSequence,
 } from "@/shared/audio/synth";
 import {
   Deck,
@@ -29,7 +30,7 @@ import {
   shuffle,
 } from "@/shared/srs/scheduler";
 import { DECK, parseScaleCardId } from "@/shared/srs/decks";
-import { recordSession } from "@/shared/progress/history";
+import { useRound } from "@/shared/progress/useRound";
 import { InstrumentConfig } from "@/shared/instruments";
 import { View } from "@/shared/components";
 
@@ -126,18 +127,17 @@ export const Review = ({ instrument, onNavigate }: ReviewProps) => {
     }
   }, [queue]);
 
-  // Log the finished session to practice history exactly once.
-  const recorded = useRef(false);
+  const { add: addToRound, flush: flushRound } = useRound("review");
   useEffect(() => {
-    if (done && cardsTotal > 0 && !recorded.current) {
-      recorded.current = true;
-      recordSession("review", correctCount, cardsTotal);
-    }
-  }, [done, cardsTotal, correctCount]);
+    if (done) flushRound();
+  }, [done, flushRound]);
+
+  useEffect(() => stopSequence, []);
 
   // Move to the next card, resetting per-card state in the same event so the
   // new card never renders with the previous card's answer or reveal.
   const advance = () => {
+    stopSequence();
     const nextIdx = idx + 1;
     setIdx(nextIdx);
     setRevealed(false);
@@ -151,6 +151,7 @@ export const Review = ({ instrument, onNavigate }: ReviewProps) => {
   const grade = (correct: boolean) => {
     if (!card) return;
     review(card.deck, card.id, correct);
+    addToRound(correct);
     if (correct) setCorrectCount((c) => c + 1);
   };
 

@@ -15,29 +15,17 @@ import {
   RHYTHM_CELL_TYPES,
   RHYTHM_CELL_TYPE_IDS,
   RhythmPattern,
+  TapScore,
   generatePattern,
+  scoreTaps,
 } from "@/shared/music/rhythm";
 
 type Phase = "idle" | "countin" | "playing" | "done";
 
-interface OnsetResult {
-  onset: number;
-  hit: boolean;
-  errorMs: number | null;
-}
-
-interface Result {
-  hits: number;
-  total: number;
-  extra: number;
-  meanErrorMs: number;
-  perOnset: OnsetResult[];
-}
-
 const SUBSLOTS = 4; // sixteenth grid per beat
 // Taps are accepted slightly outside the recording bar, so an anticipated
 // downbeat or a late final off-beat still lands inside the scoring tolerance
-// (which is capped at 220 ms in evaluate()).
+// (which is capped at 220 ms in scoreTaps()).
 const TAP_WINDOW_PAD_MS = 250;
 
 export const RhythmTrainer = () => {
@@ -61,7 +49,7 @@ export const RhythmTrainer = () => {
   const [countBeat, setCountBeat] = useState(0);
   const [activeBeat, setActiveBeat] = useState<number | null>(null);
   const [tapFlash, setTapFlash] = useState(0);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<TapScore | null>(null);
 
   const timeouts = useRef<number[]>([]);
   const taps = useRef<number[]>([]);
@@ -81,41 +69,13 @@ export const RhythmTrainer = () => {
 
   const evaluate = useCallback(
     (beatMs: number, latency: number) => {
-      const tolerance = Math.min(beatMs * 0.45, 220);
-      const used = new Set<number>();
-      const taken = [...taps.current].sort((a, b) => a - b);
-      let errorSum = 0;
-      let hits = 0;
-
-      const perOnset: OnsetResult[] = pattern.onsets.map((onset) => {
-        const expected = recordStart.current + onset * beatMs + latency;
-        let bestIdx = -1;
-        let bestErr = Infinity;
-        taken.forEach((tap, idx) => {
-          if (used.has(idx)) return;
-          const err = Math.abs(tap - expected);
-          if (err < bestErr) {
-            bestErr = err;
-            bestIdx = idx;
-          }
-        });
-        if (bestIdx >= 0 && bestErr <= tolerance) {
-          used.add(bestIdx);
-          hits += 1;
-          errorSum += bestErr;
-          return { onset, hit: true, errorMs: Math.round(bestErr) };
-        }
-        return { onset, hit: false, errorMs: null };
-      });
-
-      setResult({
-        hits,
-        total: pattern.onsets.length,
-        extra: taken.length - used.size,
-        meanErrorMs: hits ? Math.round(errorSum / hits) : 0,
-        perOnset,
-      });
-      recordSession("rhythm", hits, pattern.onsets.length);
+      const scored = scoreTaps(
+        pattern.onsets,
+        taps.current.map((tap) => tap - recordStart.current - latency),
+        beatMs,
+      );
+      setResult(scored);
+      recordSession("rhythm", scored.score, scored.total);
     },
     [pattern],
   );
@@ -183,7 +143,7 @@ export const RhythmTrainer = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Space") {
         e.preventDefault();
-        tap();
+        if (!e.repeat) tap();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -217,7 +177,7 @@ export const RhythmTrainer = () => {
 
   const running = phase === "countin" || phase === "playing";
   const scorePct = result
-    ? Math.round((result.hits / Math.max(1, result.total)) * 100)
+    ? Math.round((result.score / Math.max(1, result.total)) * 100)
     : 0;
 
   return (
@@ -302,7 +262,7 @@ export const RhythmTrainer = () => {
             <div
               key={beatIdx}
               className={cn(
-                "flex flex-1 items-center justify-around rounded-lg border p-3 transition-colors",
+                "flex flex-1 items-center justify-around rounded-lg border p-1.5 sm:p-3 transition-colors",
                 activeBeat === beatIdx
                   ? "border-primary bg-primary/10"
                   : "border-border",

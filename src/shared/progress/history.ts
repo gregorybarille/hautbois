@@ -18,26 +18,37 @@ export function loadHistory(): Session[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Session[]) : [];
+    const data: unknown = raw ? JSON.parse(raw) : [];
+    // Skip anything damaged rather than crash every time the app opens.
+    return Array.isArray(data)
+      ? data.filter((s) => typeof s?.at === "number")
+      : [];
   } catch {
     return [];
   }
 }
 
+// Log a session and return its timestamp. Passing that timestamp back as
+// `replaceAt` updates the same session instead of adding one.
 export function recordSession(
   exercise: ExerciseId,
   correct: number,
   total: number,
-): void {
-  if (total <= 0) return;
+  replaceAt?: number,
+): number | undefined {
+  if (total <= 0) return undefined;
+  const at = Date.now();
   try {
-    const history = loadHistory();
-    history.push({ exercise, at: Date.now(), correct, total });
+    const history = loadHistory().filter(
+      (s) => s.exercise !== exercise || s.at !== replaceAt,
+    );
+    history.push({ exercise, at, correct, total });
     const trimmed = history.slice(-MAX_SESSIONS);
     window.localStorage.setItem(KEY, JSON.stringify(trimmed));
   } catch {
     // ignore quota / private mode
   }
+  return at;
 }
 
 function dayKey(ts: number): string {

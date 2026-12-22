@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import {
 import { isAudioSupported, playInterval } from "@/shared/audio/synth";
 import { pickWeighted, review } from "@/shared/srs/scheduler";
 import { DECK } from "@/shared/srs/decks";
-import { recordSession } from "@/shared/progress/history";
+import { useRound } from "@/shared/progress/useRound";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 
 interface Question {
@@ -44,46 +44,32 @@ export const EarTraining = () => {
     activeIds.includes(String(i.semitones)),
   );
 
-  const toggleInterval = (id: string) => {
-    setEnabledIds((prev) => {
-      const has = prev.includes(id);
-      if (has && prev.length === 1) return prev; // keep at least one enabled
-      return has ? prev.filter((x) => x !== id) : [...prev, id];
-    });
-  };
-
-  const makeQuestion = useCallback(
-    (): Question => ({
-      semitones: Number(pickWeighted(DECK.intervals, activeIds)),
-      root: randomIntervalRoot(),
-    }),
-    [activeIds],
-  );
+  const makeQuestion = (ids: string[]): Question => ({
+    semitones: Number(pickWeighted(DECK.intervals, ids)),
+    root: randomIntervalRoot(),
+  });
 
   // The first question isn't auto-played (audio needs a user gesture).
-  const [question, setQuestion] = useState<Question>(makeQuestion);
+  const [question, setQuestion] = useState<Question>(() => makeQuestion(activeIds));
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
   // Log history in rounds of 10 answered questions.
-  const round = useRef({ answered: 0, correct: 0 });
+  const round = useRound("ear");
 
-  // Flush a partial round to history when leaving the view, so short
-  // sessions still count toward the streak and daily goal.
-  useEffect(
-    () => () => {
-      if (round.current.answered > 0) {
-        recordSession("ear", round.current.correct, round.current.answered);
-        round.current = { answered: 0, correct: 0 };
-      }
-    },
-    [],
-  );
-
-  const nextQuestion = () => {
-    const q = makeQuestion();
+  const nextQuestion = (ids: string[] = activeIds) => {
+    const q = makeQuestion(ids);
     setQuestion(q);
     setAnswer(null);
     playQuestion(q);
+  };
+
+  const toggleInterval = (id: string) => {
+    const has = activeIds.includes(id);
+    if (has && activeIds.length === 1) return; // keep at least one enabled
+    const next = has ? activeIds.filter((x) => x !== id) : [...activeIds, id];
+    setEnabledIds(next);
+    // The current question's answer button just disappeared.
+    if (!answer && has && id === String(question.semitones)) nextQuestion(next);
   };
 
   const handleAnswer = (chosen: number) => {
@@ -96,12 +82,7 @@ export const EarTraining = () => {
     }));
     review(DECK.intervals, String(question.semitones), correct);
 
-    round.current.answered += 1;
-    if (correct) round.current.correct += 1;
-    if (round.current.answered >= 10) {
-      recordSession("ear", round.current.correct, round.current.answered);
-      round.current = { answered: 0, correct: 0 };
-    }
+    if (round.add(correct) >= 10) round.flush();
   };
 
   const choiceAnswer = answer
@@ -187,10 +168,10 @@ export const EarTraining = () => {
       {/* Feedback + next */}
       <FeedbackRow
         answer={choiceAnswer}
-        onNext={nextQuestion}
+        onNext={() => nextQuestion()}
         t={t}
         idle={
-          <Button variant="ghost" onClick={nextQuestion} disabled={!audioOk}>
+          <Button variant="ghost" onClick={() => nextQuestion()} disabled={!audioOk}>
             <RotateCcw className="size-4" />
             {t("ear.skip")}
           </Button>

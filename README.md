@@ -22,7 +22,7 @@ Live app: https://gregorybarille.github.io/hautbois/
 
 ## Getting started
 
-Requires Node.js 18+.
+Requires Node.js 20.19+, 22.13+ or 24+.
 
 ```bash
 npm install
@@ -32,10 +32,11 @@ npm run dev        # start the Vite dev server
 | Script              | Purpose                                   |
 | -------------------- | ------------------------------------------ |
 | `npm run dev`        | Dev server with HMR                        |
-| `npm run build`      | Type-checked production build (`dist/`)    |
+| `npm run build`      | Production build (`dist/`), no type check  |
 | `npm run preview`    | Preview the production build locally       |
 | `npm run lint`       | ESLint                                     |
 | `npm run typecheck`  | `tsc --noEmit`                             |
+| `npm test`           | Vitest                                     |
 
 ## Project structure
 
@@ -81,7 +82,7 @@ mobile drawer nav and calls `onViewChange` to switch it. Since the whole app
 is one route, there's nothing to configure for deep-linking or a GitHub Pages
 SPA fallback (`404.html`) — every load serves the same `index.html`.
 
-The current instrument (`oboe | flute | piano | guitar`) is separate app-wide
+The current instrument (`oboe | flute | piano | guitar | trumpet | horn`) is separate app-wide
 state, persisted via `useLocalStorage("hautbois-instrument", …)` and passed
 down to whichever feature needs it.
 
@@ -99,9 +100,9 @@ interface InstrumentConfig {
 }
 ```
 
-`oboe`, `flute`, `piano`, and `guitar` each live in their own folder and
+`oboe`, `flute`, `piano`, `guitar`, `trumpet` and `horn` each live in their own folder and
 export one of these; `INSTRUMENTS` in `shared/instruments/index.ts` is the
-registry every feature reads from. All four fingering charts share one color
+registry every feature reads from. All fingering charts share one color
 palette via `chartTheme(darkMode)` (`shared/instruments/chartTheme.ts`) so a
 theme tweak only has to happen in one place. `KeyLegend.tsx` is the shared
 "Ouvert / Fermé / ½" legend used by the wind instrument charts.
@@ -125,7 +126,7 @@ theme tweak only has to happen in one place. `KeyLegend.tsx` is the shared
 
 A single lazily-created `AudioContext` (created on first use, after a user
 gesture, per browser autoplay rules) drives everything: `playFrequency`,
-`playSequence` (a run of notes at a given tempo), `playInterval` (two notes,
+`playSequence` (a run of notes at a given tempo, cut short by `stopSequence`), `playInterval` (two notes,
 shared by ear training and review), and `playClick` (the rhythm trainer's
 metronome). No audio files — every tone is a synthesized oscillator with a
 short attack/release envelope.
@@ -136,7 +137,8 @@ short attack/release envelope.
 `box` (0–5), a `due` timestamp, `reps`, and `lapses`. A correct `review()`
 call advances the box and pushes `due` out further (10 min → 1 day → 3 days →
 7 days → 21 days); an incorrect one resets the box to 0 and sets `due` 5
-minutes out. Items never studied (`reps === 0`) are treated as "new," not
+minutes out. A correct answer on a card that isn't due yet changes nothing.
+Items never studied (`reps === 0`) are treated as "new," not
 "due" — so a fresh install doesn't falsely report has-things-to-review.
 
 Every read helper (`dueCount`, `dueItems`, `newItems`, `orderByPriority`,
@@ -201,9 +203,8 @@ Shows a note on the staff; the user answers by clicking a note-name button or
 by voice (`useNoteSpeechRecognition`, French Web Speech API dictation,
 Chrome-only). Rounds of 10 are drawn via `selectPractice` (SRS-aware:
 due/weak notes surface first, ties shuffled so rounds aren't always in scale
-order); each answer calls `review(DECK.notes, …)`, and the finished round
-calls `recordSession("score", …)` exactly once (guarded by a ref so
-re-renders can't double-log it).
+order); each answer calls `review(DECK.notes, …)`. The round is logged through
+`useRound("score")` when it is finished or left.
 
 ### Cartes - Nom de Notes — Name Flashcards (`features/name-flashcards`)
 
@@ -245,10 +246,9 @@ Generates a one-bar rhythmic pattern for a chosen difficulty
 taps along (spacebar or on-screen button). Taps land in a window that opens
 slightly before and closes slightly after the recording bar so an
 anticipated first beat or a slightly-late final off-beat isn't unfairly
-dropped, matching the scoring tolerance (`min(45% of a beat, 220 ms)`).
-Scoring greedily matches each expected onset to its closest unused tap
-within tolerance and reports hits/total, mean timing error, and extra
-(unmatched) taps. Logs one `recordSession("rhythm", …)` per attempt.
+dropped. `scoreTaps` (`shared/music/rhythm.ts`) matches each expected onset to
+its closest unused tap within `min(45% of a beat, 220 ms)` (22.5% if the bar has sixteenths), and each tap
+beyond the expected number cancels one hit. Logs one `recordSession("rhythm", …)` per attempt.
 
 ### Progression — Progress (`features/progress`)
 
@@ -266,7 +266,7 @@ fingerings/scales, topped up with new (never-studied) items if there's room,
 shuffled. Each card type renders through a small dispatcher (`NoteCard`,
 `IntervalCard` — both auto-graded via the shared `ChoiceGrid`/`FeedbackRow`;
 `RevealCard`, `ScaleReviewCard` — both self-graded via `SelfGradeRow`).
-Finishing a session posts one `recordSession("review", …)`.
+Finishing or leaving a session logs it through `useRound("review")`.
 
 ## Data & persistence
 
@@ -287,8 +287,8 @@ below) and no login, so data is per-browser/per-device.
 
 The app deploys as a static SPA via GitHub Actions:
 
-- `.github/workflows/deploy.yml` builds (`npm ci && npm run typecheck &&
-  npm run build`) and publishes `dist/` on every push to `main` (and on
+- `.github/workflows/deploy.yml` builds (`npm ci`, then typecheck,
+  lint, tests and build) and publishes `dist/` on every push to `main` (and on
   manual dispatch), using `actions/upload-pages-artifact` +
   `actions/deploy-pages`.
 - `vite.config.ts` sets `base: "/hautbois/"` for production builds only
