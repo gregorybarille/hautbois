@@ -34,7 +34,6 @@
     "close": "Fermer le menu"
   },
   "menu": {
-    "title": "Menu Principal",
     "instrumentPicker": "Instrument",
     "scoreFlashcards": {
       "title": "Cartes - Partition",
@@ -156,7 +155,7 @@
     "next": "Note suivante",
     "noFingering": "Doigté indisponible pour cette note sur cet instrument",
     "review": "Réviser cette gamme :",
-    "reviewed": "Révisé ✓",
+    "reviewed": "Prochaine révision : {{date}}",
     "know": "Su",
     "dontKnow": "Pas su",
     "types": {
@@ -170,11 +169,8 @@
     }
   },
   "common": {
-    "back": "Retour",
     "next": "Suivant",
-    "previous": "Précédent",
-    "start": "Commencer",
-    "finish": "Terminer",
+    "showFingering": "Voir le doigté",
     "register": "Hauteur",
     "registers": {
       "grave": "Grave",

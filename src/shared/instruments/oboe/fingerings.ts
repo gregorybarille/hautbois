@@ -24,27 +24,6 @@ export interface OboeKeys {
   rightEb: boolean; // Pinky
 }
 
-export const DEFAULT_KEYS: OboeKeys = {
-  octave1: false,
-  octave2: false,
-  octave3: false,
-  l1: "open",
-  l2: false,
-  l3: false,
-  gSharp: false,
-  leftEb: false,
-  fKey: false,
-  lowB: false,
-  lowBb: false,
-  r1: false,
-  r2: false,
-  r3: false,
-  banana: false,
-  c: false,
-  cSharp: false,
-  rightEb: false,
-};
-
 const L123 = { l1: "closed", l2: true, l3: true } as const;
 const HALF23 = { l1: "half", l2: true, l3: true } as const;
 const R123 = { r1: true, r2: true, r3: true };

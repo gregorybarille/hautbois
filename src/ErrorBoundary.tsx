@@ -34,16 +34,17 @@ class ErrorBoundary extends Component<Props, State> {
   }
 }
 
+// French written here directly: this must render even if i18n is what failed.
 const ErrorBoundaryFallback = ({ error }: { error?: Error }) => {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-lg items-center gap-4 p-6 text-center sm:p-8">
         <AlertTriangle className="size-16 text-destructive" />
         <h2 className="text-2xl font-semibold text-foreground">
-          Something went wrong
+          Une erreur est survenue
         </h2>
         <p className="text-muted-foreground">
-          An unexpected error occurred. Please try reloading the page.
+          Un problème inattendu s'est produit. Essayez de recharger la page.
         </p>
 
         {error && (
@@ -54,7 +55,7 @@ const ErrorBoundaryFallback = ({ error }: { error?: Error }) => {
 
         <Button onClick={() => window.location.reload()}>
           <RefreshCcw className="size-4" />
-          Reload Page
+          Recharger la page
         </Button>
       </Card>
     </div>

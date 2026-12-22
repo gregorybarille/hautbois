@@ -36,36 +36,38 @@ const getSpeechRecognitionAPI = (): SpeechRecognitionConstructor | undefined => 
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 };
 
-// Spoken variants (accents already stripped) → French note names.
-const SPOKEN_NOTE_MAPPING: Record<string, string> = {
-  do: "Do",
-  doh: "Do",
-  c: "Do",
-  re: "Ré",
-  d: "Ré",
-  mi: "Mi",
-  e: "Mi",
-  fa: "Fa",
-  f: "Fa",
-  sol: "Sol",
-  g: "Sol",
-  la: "La",
-  a: "La",
-  si: "Si",
-  b: "Si",
-};
+// Heard words (accents already stripped) → French note names, including the
+// everyday words that sound the same as a note.
+const SPOKEN_NOTES = new Map([
+  ["do", "Do"],
+  ["doh", "Do"],
+  ["dos", "Do"],
+  ["re", "Ré"],
+  ["mi", "Mi"],
+  ["mie", "Mi"],
+  ["mis", "Mi"],
+  ["mit", "Mi"],
+  ["fa", "Fa"],
+  ["sol", "Sol"],
+  ["sole", "Sol"],
+  ["sols", "Sol"],
+  ["la", "La"],
+  ["las", "La"],
+  ["si", "Si"],
+]);
 
-const findSpokenNote = (normalizedTranscript: string): string | undefined => {
-  // Single-letter variants must match a whole word to avoid false positives.
-  const words = normalizedTranscript.split(/[^a-z]+/).filter(Boolean);
-  for (const [variant, note] of Object.entries(SPOKEN_NOTE_MAPPING)) {
-    const matches =
-      variant.length === 1
-        ? words.includes(variant)
-        : normalizedTranscript.includes(variant);
-    if (matches) return note;
-  }
-  return undefined;
+// The first note named wins, but "la" only counts when it is the only one: it
+// is also an article ("la note est si") and an adverb ("sol là").
+export const findSpokenNote = (transcript: string): string | undefined => {
+  const notes = transcript
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z]+/)
+    // A note said twice can come back as one word: "dodo", "mimi".
+    .map((word) => SPOKEN_NOTES.get(word.replace(/^(.+)\1$/, "$1")))
+    .filter((note) => note !== undefined);
+  return notes.find((note) => note !== "La") ?? notes[0];
 };
 
 export interface NoteSpeechRecognition {
@@ -113,10 +115,7 @@ export const useNoteSpeechRecognition = (
       setTranscript(heard);
 
       if (result.isFinal) {
-        const normalized = heard
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "");
-        const foundNote = findSpokenNote(normalized);
+        const foundNote = findSpokenNote(heard);
         if (foundNote) {
           onNoteRef.current(foundNote);
           setTranscript("");
@@ -125,6 +124,8 @@ export const useNoteSpeechRecognition = (
     };
 
     recognition.onerror = (event) => {
+      // Just a pause: onend fires next and restarts the recognition.
+      if (event.error === "no-speech") return;
       console.error("Erreur reconnaissance vocale:", event.error);
       const message =
         event.error === "network"

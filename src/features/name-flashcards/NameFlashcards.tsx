@@ -85,7 +85,7 @@ export const NameFlashcards = ({ instrument }: NameFlashcardsProps) => {
             variant="ghost"
             size="icon-lg"
             onClick={toggleFingering}
-            aria-label="Show Fingering"
+            aria-label={t("common.showFingering")}
             className="absolute top-4 right-4 z-10 rounded-full text-blue-600 dark:text-blue-400"
           >
             <Info className="size-6" />
@@ -95,9 +95,13 @@ export const NameFlashcards = ({ instrument }: NameFlashcardsProps) => {
             {renderNoteDisplay(currentNote)}
           </span>
 
-          <span className="absolute bottom-6 text-sm font-medium tracking-widest text-muted-foreground uppercase">
-            Tap for next
-          </span>
+          {/* No onClick: the click bubbles up to the card. */}
+          <Button
+            variant="ghost"
+            className="absolute bottom-4 tracking-widest text-muted-foreground uppercase"
+          >
+            {t("common.next")}
+          </Button>
         </Card>
       </div>
 

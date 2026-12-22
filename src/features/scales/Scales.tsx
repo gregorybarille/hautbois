@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Play, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,12 @@ import {
   semitoneToFrequency,
   semitoneToName,
 } from "@/shared/music/theory";
-import { isAudioSupported, playFrequency, playSequence } from "@/shared/audio/synth";
+import {
+  isAudioSupported,
+  playFrequency,
+  playSequence,
+  stopSequence,
+} from "@/shared/audio/synth";
 import { review } from "@/shared/srs/scheduler";
 import { DECK, scaleCardId } from "@/shared/srs/decks";
 import { InstrumentConfig } from "@/shared/instruments";
@@ -44,7 +49,11 @@ export const Scales = ({ instrument }: ScalesProps) => {
   const [type, setType] = useState<ScaleTypeId>("major");
   const [register, setRegister] = useState<Register>("middle");
   const [index, setIndex] = useState(0);
-  const [reviewed, setReviewed] = useState(false);
+  // When the scale just graded comes back for review.
+  const [nextReview, setNextReview] = useState<number | null>(null);
+
+  // Leaving the screen or changing scale cuts the one still playing.
+  useEffect(() => stopSequence, [root, type, register]);
 
   // Reset per-scale state in the same event as the selection, so no render
   // ever sees a cursor pointing into the previous scale.
@@ -57,7 +66,7 @@ export const Scales = ({ instrument }: ScalesProps) => {
     setType(nextType);
     setRegister(nextRegister);
     setIndex(0);
-    setReviewed(false);
+    setNextReview(null);
   };
 
   const effectiveRoot = useMemo(
@@ -92,8 +101,8 @@ export const Scales = ({ instrument }: ScalesProps) => {
   };
 
   const markReviewed = (known: boolean) => {
-    review(DECK.scales, scaleCardId(effectiveRoot, type), known);
-    setReviewed(true);
+    const id = scaleCardId(effectiveRoot, type);
+    setNextReview(review(DECK.scales, id, known)[id].due);
   };
 
   return (
@@ -183,9 +192,17 @@ export const Scales = ({ instrument }: ScalesProps) => {
       {/* Self-assessment for spaced repetition */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">{t("scales.review")}</span>
-        {reviewed ? (
+        {nextReview !== null ? (
           <span className="text-sm font-medium text-green-600 dark:text-green-400">
-            {t("scales.reviewed")}
+            {t("scales.reviewed", {
+              date: new Date(nextReview).toLocaleString("fr-FR", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            })}
           </span>
         ) : (
           <>
@@ -210,9 +227,10 @@ export const Scales = ({ instrument }: ScalesProps) => {
         )}
       >
         {/* Staff + stepper, top-aligned like the fingering guide */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col pt-2">
+        <section className="flex min-w-0 flex-1 flex-col pt-2">
           <MusicScore
             notes={noteNames}
+            activeIndex={index}
             noteColor={(_, i) => (i === index ? STEP_COLOR : undefined)}
             onNoteClick={(note) => goTo(noteNames.indexOf(note))}
             darkMode={darkMode}

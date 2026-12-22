@@ -32,7 +32,11 @@ export function loadDeck(key: string): Deck {
   if (typeof window === "undefined") return {};
   try {
     const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Deck) : {};
+    const data: unknown = raw ? JSON.parse(raw) : {};
+    // Damaged data: start a fresh deck rather than crash.
+    return data && typeof data === "object" && !Array.isArray(data)
+      ? (data as Deck)
+      : {};
   } catch {
     return {};
   }
@@ -73,11 +77,13 @@ export function shuffle<T>(items: T[]): T[] {
   return a;
 }
 
-// Record a review result for an item and persist the deck.
+// Record a review result for an item and persist the deck. A correct answer on
+// a card that isn't due yet changes nothing: only spaced recalls move it up.
 export function review(key: string, id: string, correct: boolean): Deck {
   const deck = loadDeck(key);
   const card = getCard(deck, id);
   const now = Date.now();
+  if (correct && card.reps > 0 && !isDue(card, now)) return deck;
 
   let next: Card;
   if (correct) {

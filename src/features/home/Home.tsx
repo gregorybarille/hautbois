@@ -7,6 +7,7 @@ import {
   Ear,
   Drum,
   LineChart,
+  CalendarClock,
 } from "lucide-react";
 import { MenuCard, View } from "@/shared/components";
 
@@ -18,7 +19,7 @@ export const Home = ({ onNavigate }: HomeProps) => {
   const { t } = useTranslation();
 
   return (
-    <div className="mx-auto flex h-full max-w-4xl flex-col justify-center py-4">
+    <div className="mx-auto flex min-h-full max-w-4xl flex-col justify-center py-4">
       <header className="mb-8 text-center sm:mb-12">
         <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl md:text-5xl">
           {t("app.title")}
@@ -29,6 +30,12 @@ export const Home = ({ onNavigate }: HomeProps) => {
       </header>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <MenuCard
+          title={t("menu.review.title")}
+          description={t("menu.review.description")}
+          icon={CalendarClock}
+          onClick={() => onNavigate("review")}
+        />
         <MenuCard
           title={t("menu.scoreFlashcards.title")}
           description={t("menu.scoreFlashcards.description")}
