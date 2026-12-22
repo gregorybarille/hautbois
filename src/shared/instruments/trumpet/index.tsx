@@ -1,7 +1,7 @@
 import { InstrumentConfig } from "../types";
 import { ValveChart } from "../ValveChart";
 
-// Trompette en Si♭, written pitch (F#3–B5). Value = pressed pistons, "" = à vide.
+// Trompette en Si♭, written pitch (F#3–C6). Value = pressed pistons, "" = à vide.
 export const TRUMPET_FINGERINGS: Record<string, string> = {
   "Fa# Grave": "123",
   "Sol Grave": "13",
@@ -33,6 +33,7 @@ export const TRUMPET_FINGERINGS: Record<string, string> = {
   "La Aigu": "12",
   "Si♭ Aigu": "1",
   "Si Aigu": "2",
+  "Do Suraigu": "",
 };
 
 export const trumpet: InstrumentConfig = {

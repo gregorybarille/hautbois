@@ -125,9 +125,12 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col">
-      <h2 className="mb-4 shrink-0 text-2xl font-semibold text-foreground">
+      <h2 className="shrink-0 text-2xl font-semibold text-foreground">
         {t("menu.fingeringHelper.title")}
       </h2>
+      <p className="mb-4 shrink-0 text-sm text-muted-foreground">
+        {t("ranges.label")} : {t(`ranges.${instrument.id}`)}
+      </p>
 
       <div
         className={cn(

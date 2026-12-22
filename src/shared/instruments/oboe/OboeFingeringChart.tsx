@@ -74,7 +74,7 @@ const SPATULA_KEYS: {
 }[] = [
   { key: "leftEb", link: "M 86.5 286 L 82.5 286", cx: 77.5, cy: 286, rx: 7, ry: 5, label: { x: 53, y: 289, size: 8, text: "Mib" } },
   { key: "gSharp", link: "M 88.5 259 L 84.5 259", cx: 79.5, cy: 258.6, rx: 6.5, ry: 4.5, label: { x: 53, y: 262, size: 8, text: "Sol#" } },
-  { key: "leftF", link: "M 87 362 L 84.5 362", cx: 81, cy: 362, rx: 5, ry: 7.5, label: { x: 62, y: 365, size: 8, text: "Fa" } },
+  { key: "fKey", link: "M 87 362 L 84.5 362", cx: 81, cy: 362, rx: 5, ry: 7.5, label: { x: 62, y: 365, size: 8, text: "Fa" } },
   { key: "banana", link: "M 112.5 394.5 L 115 396.5", cx: 119, cy: 397.5, rx: 7.5, ry: 5.2, label: { x: 130, y: 400.5, size: 8, text: "Ban" } },
   { key: "c", link: "M 115.5 409.5 L 118.5 412.5", cx: 123.5, cy: 414, rx: 9.4, ry: 6, label: { x: 137, y: 417.5, size: 8, text: "Do" } },
   { key: "cSharp", link: "M 122.5 424.5 L 123.5 427", cx: 125, cy: 430.5, rx: 8.4, ry: 5.5, label: { x: 138, y: 434, size: 7, text: "Do#" } },

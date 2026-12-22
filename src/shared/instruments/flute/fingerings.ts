@@ -12,14 +12,15 @@ export interface FluteKeys {
   r1: boolean; // Index
   r2: boolean; // Middle
   r3: boolean; // Ring
+  trillD: boolean; // Trill key between R1 and R2
+  trillDSharp: boolean; // Trill key between R2 and R3
   dSharp: boolean; // Pinky E♭/D# key (pressed for most notes)
   lowCSharp: boolean; // Foot joint roller
   lowC: boolean; // Foot joint roller
 }
 
-// Standard Boehm fingerings, first octave (C4-B4) and second octave
-// ("Aigu", C5-B5). Generated from standard charts — verify against a
-// published fingering chart before relying on them.
+// Standard Boehm fingerings, Do (C4) to Do contre-aigu (C7), checked against
+// the basic chart of the Woodwind Fingering Guide (wfg.woodwind.org).
 export const FLUTE_FINGERINGS: Record<string, Partial<FluteKeys>> = {
   // First octave
   Do: {
@@ -159,4 +160,36 @@ export const FLUTE_FINGERINGS: Record<string, Partial<FluteKeys>> = {
   "La Aigu": { thumbB: true, l1: true, l2: true, dSharp: true },
   "Si♭ Aigu": { thumbBb: true, l1: true, dSharp: true },
   "Si Aigu": { thumbB: true, l1: true, dSharp: true },
+
+  // Third octave
+  "Do Suraigu": { l1: true, dSharp: true },
+  "Do# Suraigu": { dSharp: true },
+  "Ré Suraigu": { thumbB: true, l2: true, l3: true, dSharp: true },
+  "Mi♭ Suraigu": {
+    thumbB: true,
+    l1: true,
+    l2: true,
+    l3: true,
+    gSharp: true,
+    r1: true,
+    r2: true,
+    r3: true,
+    dSharp: true,
+  },
+  "Mi Suraigu": {
+    thumbB: true,
+    l1: true,
+    l2: true,
+    r1: true,
+    r2: true,
+    dSharp: true,
+  },
+  "Fa Suraigu": { thumbB: true, l1: true, l3: true, r1: true, dSharp: true },
+  "Fa# Suraigu": { thumbB: true, l1: true, l3: true, r3: true, dSharp: true },
+  "Sol Suraigu": { l1: true, l2: true, l3: true, dSharp: true },
+  "Sol# Suraigu": { l2: true, l3: true, gSharp: true, dSharp: true },
+  "La Suraigu": { thumbB: true, l2: true, r1: true, dSharp: true },
+  "Si♭ Suraigu": { thumbB: true, r1: true, trillD: true },
+  "Si Suraigu": { thumbB: true, l1: true, l3: true, trillDSharp: true },
+  "Do Contre-aigu": { l1: true, l2: true, l3: true, gSharp: true, r1: true },
 };

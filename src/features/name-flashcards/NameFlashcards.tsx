@@ -12,6 +12,13 @@ import {
 import { useTheme } from "@/shared/theme/ThemeProvider";
 import { InstrumentConfig } from "../../shared/instruments";
 
+// Arrows shown for each register above the middle octave.
+const UP_ARROWS: Record<string, number> = {
+  Aigu: 1,
+  Suraigu: 2,
+  "Contre-aigu": 3,
+};
+
 interface NameFlashcardsProps {
   instrument: InstrumentConfig;
 }
@@ -39,31 +46,28 @@ export const NameFlashcards = ({ instrument }: NameFlashcardsProps) => {
   };
 
   const renderNoteDisplay = (noteStr: string) => {
-    if (noteStr.includes("Grave")) {
-      const noteName = noteStr.replace(" Grave", "");
-      return (
-        <span className="relative inline-flex items-center">
-          <span>{noteName}</span>
-          <ArrowDownRight
-            className="absolute left-full ml-2 size-20 text-red-500"
-            strokeWidth={2}
-          />
+    // "Do Suraigu" -> "Do" + one arrow per octave away from the middle one
+    const [noteName, register] = noteStr.split(" ");
+    if (!register) return <span>{noteStr}</span>;
+    const Arrow = register === "Grave" ? ArrowDownRight : ArrowUpRight;
+    return (
+      <span className="relative inline-flex items-center">
+        <span>{noteName}</span>
+        <span className="absolute left-full ml-2 flex -space-x-12">
+          {Array.from({ length: UP_ARROWS[register] ?? 1 }, (_, i) => (
+            <Arrow
+              key={i}
+              className={
+                register === "Grave"
+                  ? "size-20 text-red-500"
+                  : "size-20 text-blue-500"
+              }
+              strokeWidth={2}
+            />
+          ))}
         </span>
-      );
-    }
-    if (noteStr.includes("Aigu")) {
-      const noteName = noteStr.replace(" Aigu", "");
-      return (
-        <span className="relative inline-flex items-center">
-          <span>{noteName}</span>
-          <ArrowUpRight
-            className="absolute left-full ml-2 size-20 text-blue-500"
-            strokeWidth={2}
-          />
-        </span>
-      );
-    }
-    return <span>{noteStr}</span>;
+      </span>
+    );
   };
 
   return (

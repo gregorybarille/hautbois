@@ -1,7 +1,8 @@
 import { InstrumentConfig } from "../types";
 import { ValveChart } from "../ValveChart";
 
-// Cor double Fa/Si♭, written pitch in Fa, treble clef (C3–G5).
+// Cor double Fa/Si♭, written pitch in Fa, treble clef (C3–C6). The notes
+// below, down to written F#2, are read in bass clef and are not charted.
 // Value = pressed palettes, "T" = pouce (Si♭ side), "" = à vide.
 // Usual convention: Fa side up to Sol, Si♭ side (pouce) from Sol# upward.
 export const HORN_FINGERINGS: Record<string, string> = {
@@ -37,6 +38,11 @@ export const HORN_FINGERINGS: Record<string, string> = {
   "Fa Aigu": "T",
   "Fa# Aigu": "T2",
   "Sol Aigu": "T",
+  "Sol# Aigu": "T23",
+  "La Aigu": "T12",
+  "Si♭ Aigu": "T1",
+  "Si Aigu": "T2",
+  "Do Suraigu": "T",
 };
 
 export const horn: InstrumentConfig = {

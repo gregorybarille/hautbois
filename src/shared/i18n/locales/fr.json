@@ -11,6 +11,15 @@
     "trumpet": "Trompette",
     "horn": "Cor"
   },
+  "ranges": {
+    "label": "Tessiture",
+    "oboe": "Si♭ grave (Si♭2) → Sol suraigu (Sol5)",
+    "flute": "Do (Do3) → Do contre-aigu (Do6) ; Si2 avec une patte de Si",
+    "piano": "La-1 → Do7 (88 touches) ; le clavier affiché couvre Do2 → Si4",
+    "guitar": "Mi1 → Si4 (19 cases), écrit une octave au-dessus ; ici, les accords majeurs",
+    "trumpet": "Fa# grave (Fa#2) → Do suraigu (Do5), notes écrites (sonne un ton plus bas)",
+    "horn": "Fa#1 → Do suraigu (Do5), notes écrites en Fa ; sous le Do grave (Do2), lu en clé de fa et non affiché"
+  },
   "nav": {
     "home": "Accueil",
     "score": "Partition",

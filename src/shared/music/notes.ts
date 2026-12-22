@@ -1,8 +1,24 @@
 // Shared model for the app's French note-name convention:
-// "Do", "Fa#", "Si♭", plus an optional register suffix (" Grave" / " Aigu")
-// meaning one octave below / above the middle octave (C4).
+// "Do", "Fa#", "Si♭", plus an optional register suffix (" Grave", " Aigu",
+// " Suraigu", " Contre-aigu") giving the octave relative to the middle one (C4).
 export type NoteBase = "Do" | "Ré" | "Mi" | "Fa" | "Sol" | "La" | "Si";
-export type Register = "grave" | "middle" | "aigu";
+export type Register = "grave" | "middle" | "aigu" | "suraigu" | "contre-aigu";
+
+// Octaves above the middle octave, and the name suffix, of each register.
+const REGISTER_OCTAVES: Record<Register, number> = {
+  grave: -1,
+  middle: 0,
+  aigu: 1,
+  suraigu: 2,
+  "contre-aigu": 3,
+};
+const REGISTER_SUFFIXES: Record<Register, string> = {
+  grave: " Grave",
+  middle: "",
+  aigu: " Aigu",
+  suraigu: " Suraigu",
+  "contre-aigu": " Contre-aigu",
+};
 
 export interface ParsedNote {
   base: NoteBase;
@@ -35,14 +51,14 @@ const BASE_SEMITONES: Record<NoteBase, number> = {
 
 export const NOTE_BASES = Object.keys(BASE_STEPS) as NoteBase[];
 
+// Registers offered in the exercises' pickers; the two above "aigu" only
+// exist in the fingering charts.
 export const REGISTERS: Register[] = ["grave", "middle", "aigu"];
 
 // Apply a register to a plain (or already-accidental'd) note name, e.g.
 // withRegister("Fa#", "aigu") -> "Fa# Aigu". "middle" is the unsuffixed form.
 export function withRegister(name: string, register: Register): string {
-  if (register === "grave") return `${name} Grave`;
-  if (register === "aigu") return `${name} Aigu`;
-  return name;
+  return name + REGISTER_SUFFIXES[register];
 }
 
 // The 12 pitch classes in ascending order, using the app's spelling
@@ -65,12 +81,12 @@ export const CHROMATIC_NOTES = [
 export function parseNote(name: string): ParsedNote | null {
   let rest = name;
   let register: Register = "middle";
-  if (rest.endsWith(" Grave")) {
-    register = "grave";
-    rest = rest.slice(0, -(" Grave".length));
-  } else if (rest.endsWith(" Aigu")) {
-    register = "aigu";
-    rest = rest.slice(0, -(" Aigu".length));
+  for (const [reg, suffix] of Object.entries(REGISTER_SUFFIXES)) {
+    if (suffix && rest.endsWith(suffix)) {
+      register = reg as Register;
+      rest = rest.slice(0, -suffix.length);
+      break;
+    }
   }
 
   let accidental: ParsedNote["accidental"] = 0;
@@ -91,9 +107,7 @@ export function parseNote(name: string): ParsedNote | null {
 export function noteStep(name: string): number | null {
   const parsed = parseNote(name);
   if (!parsed) return null;
-  const registerSteps =
-    parsed.register === "grave" ? 7 : parsed.register === "aigu" ? -7 : 0;
-  return BASE_STEPS[parsed.base] + registerSteps;
+  return BASE_STEPS[parsed.base] - 7 * REGISTER_OCTAVES[parsed.register];
 }
 
 // Semitone index relative to Do of the middle octave (C4 = 0).
@@ -101,7 +115,9 @@ export function noteStep(name: string): number | null {
 export function noteSemitone(name: string): number | null {
   const parsed = parseNote(name);
   if (!parsed) return null;
-  const registerSemitones =
-    parsed.register === "grave" ? -12 : parsed.register === "aigu" ? 12 : 0;
-  return BASE_SEMITONES[parsed.base] + parsed.accidental + registerSemitones;
+  return (
+    BASE_SEMITONES[parsed.base] +
+    parsed.accidental +
+    12 * REGISTER_OCTAVES[parsed.register]
+  );
 }
