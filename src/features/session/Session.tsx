@@ -16,17 +16,22 @@ import { getCard, loadDeck, review } from "@/shared/srs/scheduler";
 import { useRound } from "@/shared/progress/useRound";
 import { InstrumentConfig } from "@/shared/instruments";
 import { RhythmPattern, TapScore, cellPassed } from "@/shared/music/rhythm";
-import { LevelId, skillsFor } from "@/shared/curriculum/curriculum";
+import { FamilyId, LevelId, skillsFor } from "@/shared/curriculum/curriculum";
 import { Staff, buildQuestion } from "@/shared/curriculum/question";
+import { createPlacement } from "@/shared/curriculum/placement";
 import { Plan, Step, planDay, planSkill, planSteps } from "@/shared/curriculum/session";
 
 const FEW_CHOICES_BELOW_BOX = 2;
 const MAX_RETRIES = 2;
+const SKIPPED = "?"; // chosen by "I don't know" in the level test
+const DOUBLE_TAP_MS = 500;
 
 interface SessionProps {
   instrument: InstrumentConfig;
   level: LevelId;
   skillId?: string; // practise this skill only
+  // The level test, of one family or of those left: nothing is reviewed.
+  test?: FamilyId | "all";
   onClose: () => void;
   onAgain: () => void;
 }
@@ -43,6 +48,7 @@ export const Session = ({
   instrument,
   level,
   skillId,
+  test,
   onClose,
   onAgain,
 }: SessionProps) => {
@@ -52,13 +58,26 @@ export const Session = ({
   const audioOk = isAudioSupported();
 
   // Planned once: answers given on the way must not reshuffle the session.
+  const [placement] = useState(
+    () =>
+      test &&
+      createPlacement(
+        skillsFor(instrument),
+        instrument.id,
+        test === "all" ? undefined : test,
+        level,
+        audioOk,
+      ),
+  );
+  const [testProgress, setTestProgress] = useState(0);
   const [plan] = useState<Plan>(() => {
+    if (placement) return { due: [], fresh: [] };
     const skills = skillsFor(instrument);
     const skill = skills.find((s) => s.id === skillId);
     if (skill) return skill.sound && !audioOk ? { due: [], fresh: [] } : planSkill(skill);
     return planDay(skills, level, audioOk);
   });
-  const [steps, setSteps] = useState<Step[]>(() => planSteps(plan));
+  const [steps, setSteps] = useState<Step[]>(() => placement?.first ?? planSteps(plan));
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState<ChoiceAnswer | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -74,10 +93,10 @@ export const Session = ({
       step.item,
       instrument,
       t,
-      box < FEW_CHOICES_BELOW_BOX,
+      !placement && box < FEW_CHOICES_BELOW_BOX,
       step.mode === "teach",
     );
-  }, [step, instrument, t]);
+  }, [step, instrument, t, placement]);
 
   const { add: addToRound, flush: flushRound } = useRound("review");
   const done = !step;
@@ -92,7 +111,9 @@ export const Session = ({
   useEffect(() => {
     if (rhythm) heading.current?.focus();
   }, [rhythm]);
+  const shownAt = useRef(0);
   useEffect(() => {
+    shownAt.current = performance.now();
     heading.current?.focus();
     if (question?.play && (question.autoplay || step?.mode === "teach")) question.play();
     return stopSequence;
@@ -102,6 +123,12 @@ export const Session = ({
     (chosen: string, correct: boolean) => {
       if (!step || answer) return;
       setAnswer({ chosen, correct });
+      if (placement) {
+        const { steps: more, progress } = placement.answer(step, correct);
+        setSteps((all) => [...all, ...more]);
+        setTestProgress(progress);
+        return;
+      }
       if (step.mode === "ask") {
         review(step.skill.deck, step.item, correct);
         addToRound(correct);
@@ -115,7 +142,7 @@ export const Session = ({
         return retries.length < MAX_RETRIES ? [...all, { ...step, mode: "retry" }] : all;
       });
     },
-    [step, answer, addToRound],
+    [step, answer, addToRound, placement],
   );
 
   const gradeTap = useCallback(
@@ -142,10 +169,12 @@ export const Session = ({
           <h1 className="text-2xl font-bold">{t("session.nothing")}</h1>
         ) : (
           <>
-            <h1 className="text-3xl font-bold">{t("session.finished")}</h1>
-            <p className="text-lg text-muted-foreground">
-              {t("session.score", score)}
-            </p>
+            <h1 className="text-3xl font-bold">
+              {t(placement ? "placement.finished" : "session.finished")}
+            </h1>
+            {!placement && (
+              <p className="text-lg text-muted-foreground">{t("session.score", score)}</p>
+            )}
             {learnt.length > 0 && (
               <div className="w-full rounded-2xl border border-border p-5 text-left">
                 <p className="mb-2 font-semibold">{t("session.discovered")}</p>
@@ -161,9 +190,9 @@ export const Session = ({
           </>
         )}
         <Button size="lg" className="h-13 w-full text-base" onClick={onClose}>
-          {t("session.close")}
+          {t(placement ? "placement.results" : "session.close")}
         </Button>
-        {steps.length > 0 && (
+        {steps.length > 0 && !placement && (
           <Button variant="ghost" className="h-11" onClick={onAgain}>
             {t("session.again")}
           </Button>
@@ -174,7 +203,9 @@ export const Session = ({
 
   const teaching = step.mode === "teach";
   const showAnswer = teaching || revealed;
-  const choosingRhythm = question.rhythm && !teaching && !rhythm ? question.rhythm : undefined;
+  const skipped = answer?.chosen === SKIPPED;
+  const choosingRhythm =
+    question.rhythm && !teaching && !rhythm && !skipped ? question.rhythm : undefined;
   const staff = choosingRhythm
     ? undefined
     : ((answer || teaching) && question.solution) || question.staff;
@@ -203,12 +234,12 @@ export const Session = ({
           <X className="size-6" />
         </Button>
         <Progress
-          value={(index / steps.length) * 100}
+          value={placement ? testProgress * 100 : (index / steps.length) * 100}
           className="h-2.5"
           aria-label={t("session.progress")}
         />
-        <span className="rounded-full bg-tint px-3 py-1 text-sm font-semibold text-tone tabular-nums">
-          {index + 1}/{steps.length}
+        <span className="shrink-0 rounded-full bg-tint px-3 py-1 text-sm font-semibold whitespace-nowrap text-tone tabular-nums">
+          {placement ? t(`families.${step.skill.family}`) : `${index + 1}/${steps.length}`}
         </span>
       </header>
 
@@ -253,7 +284,7 @@ export const Session = ({
           )}
 
           {question.pattern &&
-            (teaching ? (
+            (teaching || (skipped && !rhythm && question.kind !== "choice") ? (
               <div className="rounded-2xl border border-border bg-card p-2 dark:bg-slate-900">
                 {bar(question.pattern, step.item)}
               </div>
@@ -280,7 +311,7 @@ export const Session = ({
             </Button>
           )}
 
-          {teaching && question.kind !== "reveal" && (
+          {(teaching || (skipped && question.sequence)) && question.kind !== "reveal" && (
             <p className="py-2 text-center text-3xl font-bold">{question.answerLabel}</p>
           )}
 
@@ -345,7 +376,7 @@ export const Session = ({
             </div>
           )}
 
-          {!teaching && !choosingRhythm && question.sequence && (
+          {!teaching && !choosingRhythm && !skipped && question.sequence && (
             <NoteEntry
               key={index}
               {...question.sequence}
@@ -390,7 +421,7 @@ export const Session = ({
             </Button>
           )}
 
-          {wrong && question.comparable && (
+          {wrong && !skipped && question.comparable && (
             <div className="flex flex-wrap justify-center gap-2">
               <Button
                 variant="outline"
@@ -420,7 +451,21 @@ export const Session = ({
             onNext={next}
             t={t}
             // A late tap on the space bar would press the button.
-            focusNext={question.kind !== "tap"}
+            focusNext={question.kind !== "tap" || skipped}
+            idle={
+              placement && (
+                <Button
+                  variant="outline"
+                  className="h-11 text-base"
+                  // It takes the place of "next", which may be tapped twice.
+                  onClick={() => {
+                    if (performance.now() - shownAt.current > DOUBLE_TAP_MS) grade(SKIPPED, false);
+                  }}
+                >
+                  {t("placement.dontKnow")}
+                </Button>
+              )
+            }
           />
         ) : !revealed ? (
           <Button size="lg" className="h-13 w-full text-base" onClick={() => setRevealed(true)}>

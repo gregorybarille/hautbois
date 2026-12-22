@@ -1094,3 +1094,127 @@ test("customize: spaces can be typed in the search while a rhythm runs", () => {
   act(() => document.body.dispatchEvent(tapped));
   expect(tapped.defaultPrevented).toBe(true);
 });
+
+test("level test: right and wrong answers leave the cards and the history alone", () => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  localStorage.setItem("hautbois-level", '"1C1"');
+  window.location.hash = "session/test-ear";
+  vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  const now = vi.spyOn(performance, "now").mockReturnValue(0);
+  show(<App />);
+  const keys = Object.keys(localStorage);
+  let asked = 0;
+  // A second tap on "Suivant" lands on this button.
+  click(button("Je ne sais pas"));
+  expect(host.querySelector("footer [role=status]")).toBeNull();
+  let clock = 0;
+  now.mockImplementation(() => (clock += 1000));
+  while (button("Je ne sais pas") && asked < 20) {
+    expect(host.querySelector("header")!.textContent).toContain("Oreille");
+    click(button("Je ne sais pas"));
+    expect(host.querySelector("footer [role=status]")!.textContent).toBe("Raté");
+    expect(button("Votre réponse")).toBeUndefined();
+    click(button("Suivant"));
+    asked += 1;
+  }
+  expect(asked).toBe(2); // the first year is not known: nothing more to ask
+  expect(host.textContent).toContain("Test terminé");
+  expect(loadHistory()).toEqual([]);
+  expect(Object.keys(localStorage).sort()).toEqual([...keys, "hautbois-placement"].sort());
+  window.location.hash = "";
+});
+
+test("level test: skipping any kind of question shows its answer", () => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  const built = vi.spyOn(questions, "buildQuestion");
+  const kinds = new Set<string>();
+  let clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => (clock += 1000));
+  for (let i = 0; i < 60 && kinds.size < 6; i++) {
+    localStorage.clear();
+    act(() => root.unmount());
+    root = createRoot(host);
+    show(<Session {...sessionProps} level="2C4" test={(["reading", "rhythm", "ear"] as const)[i % 3]} />);
+    const q = built.mock.results.slice(-1)[0].value as questions.Question;
+    kinds.add(q.rhythm ? "full" : q.kind === "notes" && q.solution ? "dictation" : q.kind);
+    click(button("Je ne sais pas"));
+    if (q.sequence) {
+      expect(host.textContent).toContain(q.answerLabel);
+      expect(button("Valider")).toBeUndefined();
+    }
+    expect(host.querySelectorAll("main .grid button:not(:disabled)")).toHaveLength(0);
+    expect(button("Suivant")).toBeDefined();
+  }
+  expect([...kinds].sort()).toEqual(["choice", "dictation", "full", "notes", "spot", "tap"]);
+});
+
+test("level test: skipping the notes shows the chosen rhythm once", () => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  let clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => (clock += 1000));
+  const built = vi.spyOn(questions, "buildQuestion");
+  for (let i = 0; i < 300; i++) {
+    localStorage.clear();
+    act(() => root.unmount());
+    root = createRoot(host);
+    show(<Session {...sessionProps} level="2C4" test="ear" />);
+    if ((built.mock.results.slice(-1)[0].value as questions.Question).rhythm) break;
+  }
+  click(host.querySelector("main .grid button")!);
+  const drawings = () => host.querySelectorAll("main svg:not(.lucide)").length;
+  const before = drawings();
+  click(button("Je ne sais pas"));
+  expect(drawings()).toBe(before);
+});
+
+test("level test: nothing left to work on once all is mastered", () => {
+  localStorage.setItem("hautbois-level", '"1C4"');
+  const done = { year: 8, missed: [] };
+  localStorage.setItem("hautbois-placement", JSON.stringify({ reading: done, keys: done, vocabulary: done }));
+  window.location.hash = "placement";
+  show(<App />);
+  expect(host.textContent).toContain("Cycle 2 terminé");
+  expect(host.textContent).not.toContain("l'année à travailler");
+  window.location.hash = "";
+});
+
+test("level test: results, advice, and one year for the whole app", () => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  localStorage.setItem("hautbois-level", '"1C4"');
+  localStorage.setItem(
+    "hautbois-placement",
+    JSON.stringify({
+      reading: { year: 4, missed: [] },
+      keys: { year: 2, missed: ["1C3-armure"] },
+      vocabulary: { year: 2, missed: [] },
+    }),
+  );
+  window.location.hash = "placement";
+  show(<App />);
+  expect(host.textContent).toContain("Niveau estiméCycle 1, 3e année");
+  expect(button("Reprendre le test")).toBeDefined();
+  const advice = () => [...host.querySelectorAll("section")][1];
+  expect(advice().textContent).toContain("Tonalités");
+  expect(advice().textContent).not.toContain("Lecture");
+  click(button("Choisir l'année estimée : Cycle 1, 3e année"));
+  expect(JSON.parse(localStorage.getItem("hautbois-level")!)).toBe("1C3");
+  expect(advice().textContent).toContain("Aucune matière testée n'est en retard");
+  window.location.hash = "";
+});
+
+test("level test: offered at the first launch", () => {
+  window.location.hash = "";
+  show(<App />);
+  click([...host.querySelectorAll("label")].find((l) => l.textContent === "Cycle 1, 3e année")!.querySelector("input")!);
+  click(button("Trouver mon année avec le test"));
+  expect(JSON.parse(localStorage.getItem("hautbois-level")!)).toBe("1C3");
+  act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+  expect(window.location.hash).toBe("#placement");
+  expect(button("Commencer le test")).toBeDefined();
+  window.location.hash = "";
+});

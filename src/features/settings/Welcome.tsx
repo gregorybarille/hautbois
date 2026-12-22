@@ -9,10 +9,11 @@ interface WelcomeProps {
   instrumentId: InstrumentId;
   onInstrumentChange: (id: InstrumentId) => void;
   onDone: (level: LevelId) => void;
+  onTest: (level: LevelId) => void;
 }
 
 // First launch: the only two things the app needs to know.
-export const Welcome = ({ instrumentId, onInstrumentChange, onDone }: WelcomeProps) => {
+export const Welcome = ({ instrumentId, onInstrumentChange, onDone, onTest }: WelcomeProps) => {
   const { t } = useTranslation();
   const [level, setLevel] = useState<LevelId>("1C1");
   return (
@@ -27,6 +28,7 @@ export const Welcome = ({ instrumentId, onInstrumentChange, onDone }: WelcomePro
           level={level}
           onInstrumentChange={onInstrumentChange}
           onLevelChange={setLevel}
+          onTest={() => onTest(level)}
         />
         <Button size="lg" className="h-14 text-lg" onClick={() => onDone(level)}>
           {t("welcome.start")}

@@ -27,6 +27,10 @@
     "settings": "Réglages"
   },
   "menu": {
+    "placement": {
+      "title": "Test de niveau",
+      "description": "Estimer votre année et vos points faibles"
+    },
     "scoreFlashcards": {
       "title": "Lecture de notes",
       "description": "Nommer les notes sur la portée, au doigt ou à la voix"
@@ -273,7 +277,36 @@
       "learnt": "Acquis"
     }
   },
+  "placement": {
+    "title": "Test de niveau",
+    "intro": "Environ 15 minutes pour estimer votre année dans chaque matière. Vous pouvez vous arrêter : chaque matière terminée est enregistrée.",
+    "noAudio": "Votre navigateur ne supporte pas la synthèse audio : les matières qui demandent d'écouter ne peuvent pas être testées.",
+    "start": "Commencer le test",
+    "resume": "Reprendre le test",
+    "again": "Refaire tout le test",
+    "findYear": "Trouver mon année avec le test",
+    "overall": "Niveau estimé",
+    "toWorkOn": "C'est l'année à travailler.",
+    "estimate": "Ce n'est qu'une estimation : seul un professeur peut fixer votre niveau.",
+    "tooFew": "Testez au moins trois matières, sans compter l'instrument, pour obtenir une estimation.",
+    "allMastered": "Cycle 2 terminé",
+    "details": "Par matière",
+    "notTested": "Non testé",
+    "selfAssessed": "Vous vous évaluez vous-même : ne compte pas dans le niveau estimé.",
+    "test": "Tester",
+    "redo": "Refaire",
+    "advice": "Conseils",
+    "actualYear": "Votre année réelle",
+    "actualYearHint": "C'est aussi l'année des séances du jour.",
+    "useEstimate": "Choisir l'année estimée : {{year}}",
+    "noWeakness": "Aucune matière testée n'est en retard sur votre année.",
+    "behind": "Niveau estimé : {{year}}. À travailler en priorité :",
+    "dontKnow": "Je ne sais pas",
+    "finished": "Test terminé",
+    "results": "Voir les résultats"
+  },
   "tools": {
+    "assess": "Faire le point",
     "lookUp": "Consulter",
     "freePractice": "Entraînement libre"
   },
