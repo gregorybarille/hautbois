@@ -21,52 +21,36 @@
     "horn": "Fa#1 → Do suraigu (Do5), notes écrites en Fa ; sous le Do grave (Do2), lu en clé de fa et non affiché"
   },
   "nav": {
-    "home": "Accueil",
-    "score": "Partition",
-    "name": "Nom de notes",
-    "fingering": "Doigtés",
-    "scales": "Gammes",
-    "ear": "Oreille",
-    "rhythm": "Rythme",
-    "progress": "Progrès",
-    "review": "Révision",
     "title": "Menu",
-    "open": "Ouvrir le menu",
-    "close": "Fermer le menu"
+    "today": "Aujourd'hui",
+    "path": "Parcours",
+    "tools": "Outils",
+    "settings": "Réglages"
   },
   "menu": {
-    "instrumentPicker": "Instrument",
     "scoreFlashcards": {
-      "title": "Cartes - Partition",
-      "description": "Pratiquez la lecture de notes sur une partition"
+      "title": "Lecture de notes",
+      "description": "Nommer les notes sur la portée, au doigt ou à la voix"
     },
     "nameFlashcards": {
-      "title": "Cartes - Nom de Notes",
-      "description": "Apprenez à identifier les noms des notes"
+      "title": "Du nom au doigté",
+      "description": "Un nom de note, à jouer sur votre instrument"
     },
     "fingeringHelper": {
-      "title": "Guide des Doigtés",
-      "description": "Découvrez comment jouer chaque note sur votre instrument"
+      "title": "Doigtés",
+      "description": "Comment jouer chaque note sur votre instrument"
     },
     "scales": {
-      "title": "Gammes & Arpèges",
-      "description": "Explorez les gammes et arpèges sur la portée et au doigté"
+      "title": "Gammes et arpèges",
+      "description": "Sur la portée, au son et au doigté"
     },
     "earTraining": {
-      "title": "Entraînement de l'oreille",
-      "description": "Reconnaissez les intervalles à l'écoute"
+      "title": "Intervalles à l'oreille",
+      "description": "Reconnaître les intervalles de votre choix"
     },
     "rhythm": {
       "title": "Rythme",
-      "description": "Tapez le rythme en suivant le métronome"
-    },
-    "progress": {
-      "title": "Progression",
-      "description": "Suivez vos statistiques et vos points à travailler"
-    },
-    "review": {
-      "title": "Révision du jour",
-      "description": "Révisez ce qui est dû, tous exercices confondus"
+      "description": "Taper un rythme avec le métronome"
     }
   },
   "ear": {
@@ -99,11 +83,32 @@
     "selectTypes": "Types de rythme à pratiquer",
     "cellTypes": {
       "quarter": "Noire",
-      "rest": "Silence",
-      "eighths": "Croches",
+      "rest": "Soupir",
+      "eighths": "Deux croches",
+      "half": "Blanche",
+      "dottedHalf": "Blanche pointée",
+      "whole": "Ronde",
+      "halfRest": "Demi-pause",
+      "sixteenths": "Quatre doubles-croches",
       "offbeat": "Contretemps",
-      "sixteenths": "Doubles-croches",
-      "dotted": "Pointée"
+      "eighthRest": "Croche, demi-soupir",
+      "dotted": "Croche pointée-double",
+      "triplet": "Triolet de croches",
+      "eighthTwoSixteenths": "Croche-deux doubles",
+      "twoSixteenthsEighth": "Deux doubles-croche",
+      "dottedQuarter": "Noire pointée-croche",
+      "syncopation": "Syncope",
+      "tBeat": "6/8 : noire pointée",
+      "tHalf": "6/8 : blanche pointée",
+      "tRest": "6/8 : soupir pointé",
+      "tEighths": "6/8 : trois croches",
+      "tSixteenths": "6/8 : six doubles-croches",
+      "tQuarterEighth": "6/8 : noire-croche",
+      "tQuarterRest": "6/8 : noire, demi-soupir",
+      "tSiciliana": "6/8 : sicilienne",
+      "tEighthRests": "6/8 : croche, deux demi-soupirs",
+      "tRestEighths": "6/8 : demi-soupir, deux croches",
+      "tRestEighth": "6/8 : soupir, croche"
     },
     "tempo": "Tempo",
     "tapHere": "TAP",
@@ -116,36 +121,10 @@
     "noAudioTitle": "Audio non disponible",
     "noAudio": "Votre navigateur ne supporte pas la synthèse audio."
   },
-  "progress": {
-    "subtitle": "Votre pratique au fil du temps.",
-    "streak": "Série de jours",
-    "days": "j",
-    "todayGoal": "Sessions aujourd'hui",
-    "sessions": "sessions",
-    "noData": "Pas encore de données",
-    "emptyTitle": "Aucune session pour l'instant",
-    "empty": "Terminez un exercice pour voir vos statistiques apparaître ici.",
-    "focus": "À travailler en priorité",
-    "dueCount": "{{count}} élément(s) à réviser",
-    "newCount": "{{count}} nouveau(x) élément(s) à découvrir",
-    "allCaughtUp": "Tout est à jour 🎉",
-    "reviewHint": "Révision espacée : les éléments dus reviennent au bon moment.",
-    "review": "Réviser"
-  },
   "review": {
-    "title": "Révision du jour",
-    "nameNote": "Quelle est cette note ?",
-    "identifyInterval": "Quel est cet intervalle ?",
-    "recallFingering": "Rappelez-vous le doigté, puis vérifiez.",
-    "recallScale": "Rappelez-vous la gamme, puis vérifiez.",
     "reveal": "Révéler",
     "know": "Su",
-    "dontKnow": "Pas su",
-    "finished": "Révision terminée !",
-    "toProgress": "Voir la progression",
-    "backHome": "Accueil",
-    "allDoneTitle": "Rien à réviser 🎉",
-    "allDone": "Revenez plus tard, ou entraînez-vous dans un exercice."
+    "dontKnow": "Pas su"
   },
   "scales": {
     "root": "Tonique",
@@ -177,10 +156,85 @@
       "grave": "Grave",
       "middle": "Moyen",
       "aigu": "Aigu"
-    }
+    },
+    "customize": "Personnaliser"
   },
   "theme": {
     "switchToDark": "Passer en mode sombre",
     "switchToLight": "Passer en mode clair"
+  },
+  "welcome": {
+    "title": "Bienvenue dans Musicaä",
+    "text": "Deux questions, et votre première séance est prête.",
+    "start": "C'est parti"
+  },
+  "levels": {
+    "1C1": "1re année",
+    "1C2": "2e année",
+    "1C3": "3e année",
+    "1C4": "4e année"
+  },
+  "families": {
+    "reading": "Lecture",
+    "rhythm": "Rythme",
+    "ear": "Oreille",
+    "keys": "Tonalités",
+    "vocabulary": "Vocabulaire",
+    "instrument": "Mon instrument"
+  },
+  "settings": {
+    "instrument": "Votre instrument",
+    "level": "Votre année de formation musicale",
+    "levelHint": "Premier cycle du conservatoire. Vous débutez ? Choisissez la 1re année. Vous pourrez changer à tout moment.",
+    "theme": "Thème clair ou sombre",
+    "data": "Vos progrès sont enregistrés sur cet appareil uniquement."
+  },
+  "today": {
+    "session": "Séance du jour",
+    "done": "Faite",
+    "allDone": "Tout est à jour",
+    "comeBack": "Rien à réviser pour l'instant. Revenez plus tard, ou entraînez-vous librement.",
+    "reviews_one": "{{count}} révision",
+    "reviews_many": "{{count}} révisions",
+    "reviews_other": "{{count}} révisions",
+    "new": "Nouveau",
+    "start": "Commencer",
+    "again": "Encore une séance",
+    "freePractice": "Entraînement libre",
+    "streak_one": "{{count}} jour de suite",
+    "streak_many": "{{count}} jours de suite",
+    "streak_other": "{{count}} jours de suite",
+    "levelSeen": "Vous avez découvert tout le programme de cette année.",
+    "nextLevel": "Passer à l'année suivante"
+  },
+  "path": {
+    "hint": "Le programme de formation musicale. Touchez un sujet pour le travailler.",
+    "current": "Votre année",
+    "choose": "Choisir cette année",
+    "learnt": "{{count}} / {{total}} acquis",
+    "states": {
+      "new": "Nouveau",
+      "learnt": "Acquis"
+    }
+  },
+  "tools": {
+    "lookUp": "Consulter",
+    "freePractice": "Entraînement libre"
+  },
+  "session": {
+    "new": "Nouveau",
+    "retry": "À revoir",
+    "listen": "Écouter",
+    "understood": "J'ai compris",
+    "hearYours": "Votre réponse",
+    "hearRight": "La bonne réponse",
+    "quit": "Quitter la séance",
+    "progress": "Avancement de la séance",
+    "finished": "Séance terminée !",
+    "score": "Réponses justes : {{correct}} sur {{total}}",
+    "discovered": "Découvert aujourd'hui",
+    "nothing": "Rien à travailler pour l'instant",
+    "close": "Terminer",
+    "again": "Encore une séance"
   }
 }

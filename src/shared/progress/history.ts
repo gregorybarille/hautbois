@@ -1,6 +1,5 @@
 // Practice history persisted in localStorage. Each finished round/attempt is
-// stored as a session so we can chart accuracy over time, compute streaks,
-// and surface daily goals.
+// stored as a session, from which the streak is computed.
 
 export type ExerciseId = "score" | "ear" | "rhythm" | "review";
 
@@ -13,7 +12,6 @@ export interface Session {
 
 const KEY = "hautbois-progress";
 const MAX_SESSIONS = 10_000; // about 600 kB, years of practice
-const CHART_SESSIONS = 500;
 
 export function loadHistory(): Session[] {
   if (typeof window === "undefined") return [];
@@ -60,9 +58,9 @@ function dayKey(ts: number): string {
   return `${y}-${m}-${day}`;
 }
 
-export function sessionsToday(history: Session[]): number {
+export function practisedToday(history: Session[]): boolean {
   const today = dayKey(Date.now());
-  return history.filter((s) => dayKey(s.at) === today).length;
+  return history.some((s) => dayKey(s.at) === today);
 }
 
 // Number of consecutive days (ending today or yesterday) with >=1 session.
@@ -83,23 +81,4 @@ export function currentStreak(history: Session[]): number {
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
-}
-
-export interface ExerciseStats {
-  count: number;
-  lastAccuracy: number | null; // 0..100
-  series: number[]; // accuracy of the latest sessions (chronological)
-}
-
-export function statsFor(
-  history: Session[],
-  exercise: ExerciseId,
-): ExerciseStats {
-  const sessions = history.filter((s) => s.exercise === exercise);
-  const series = sessions.slice(-CHART_SESSIONS).map((s) => Math.round((s.correct / s.total) * 100));
-  return {
-    count: sessions.length,
-    lastAccuracy: series.length ? series[series.length - 1] : null,
-    series,
-  };
 }

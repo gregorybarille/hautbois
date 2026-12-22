@@ -5,20 +5,22 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import "@/shared/i18n/config";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AppShell } from "@/shared/components";
 import { RhythmNotation } from "@/shared/components/music/RhythmNotation";
 import { INSTRUMENTS } from "@/shared/instruments";
 import { currentStreak, loadHistory, recordSession } from "@/shared/progress/history";
+import { CELLS_BY_ID } from "@/shared/music/rhythm";
 import { semitoneToFrequency } from "@/shared/music/theory";
-import { review, saveDeck, weakItems } from "@/shared/srs/scheduler";
+import { saveDeck } from "@/shared/srs/scheduler";
 import * as synth from "@/shared/audio/synth";
 import { ThemeProvider } from "@/shared/theme/ThemeProvider";
+import App from "@/App";
+import { MusicScore } from "@/shared/components/music/MusicScore";
 import { EarTraining } from "./ear-training";
 import { FingeringHelper } from "./fingering-helper";
-import { Home } from "./home";
 import { NameFlashcards } from "./name-flashcards";
-import { ProgressView } from "./progress";
-import { Review } from "./review";
+import { Path } from "./path";
+import { Session } from "./session";
+import { Today } from "./today";
 import { RhythmTrainer } from "./rhythm";
 import { Scales } from "./scales";
 import { ScoreFlashcards } from "./score-flashcards";
@@ -82,6 +84,13 @@ const button = (label: string) =>
   )!;
 const click = (el: Element) =>
   act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+const noop = () => {};
+const sessionProps = {
+  instrument: INSTRUMENTS.flute,
+  level: "1C1" as const,
+  onClose: noop,
+  onAgain: noop,
+};
 const staffScroller = () =>
   host.querySelector("svg:not(.lucide)")!.parentElement!;
 const micButton = () => host.querySelector(".lucide-mic")!.closest("button")!;
@@ -150,19 +159,6 @@ test("scales: the staff scrolls to the current note", () => {
   expect(scroller.scrollLeft).toBe(before + 50);
 });
 
-test("review: an unfinished session is logged once on leaving", () => {
-  show(<Review instrument={INSTRUMENTS.flute} onNavigate={() => {}} />);
-  const reveal = button("Révéler");
-  if (reveal) {
-    click(reveal);
-    click(button("Su"));
-  } else {
-    click(host.querySelector(".grid button")!);
-  }
-  show(null);
-  expect(loadHistory()).toMatchObject([{ exercise: "review", total: 1 }]);
-});
-
 test("ear training: switching off the current interval draws a new one", () => {
   localStorage.setItem("ear-enabled-intervals", '["7"]');
   show(<EarTraining />);
@@ -180,13 +176,6 @@ test("ear training: feedback stays when its interval is switched off", () => {
   click([...host.querySelectorAll(".grid button")][0]);
   click(button("Quinte juste"));
   expect(host.textContent).toContain("Correct !");
-});
-
-test("progress: shows the round that was just left", () => {
-  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
-  click(button("Do"));
-  show(<ProgressView instrument={INSTRUMENTS.flute} onNavigate={() => {}} />);
-  expect(host.textContent).toContain("1 sessions");
 });
 
 test("name flashcards: the next button draws exactly one card", () => {
@@ -207,16 +196,6 @@ test("fingering guide: notes can be chosen with the keyboard", () => {
     ),
   );
   expect(note.getAttribute("aria-pressed")).toBe("true");
-});
-
-test("home: the daily review has a card", () => {
-  const onNavigate = vi.fn();
-  show(<Home onNavigate={onNavigate} />);
-  const title = [...host.querySelectorAll("*")].find(
-    (e) => e.childElementCount === 0 && e.textContent === "Révision du jour",
-  )!;
-  click(title);
-  expect(onNavigate).toHaveBeenCalledWith("review");
 });
 
 test("rhythm: holding the spacebar counts as one tap", () => {
@@ -284,16 +263,17 @@ test.each(["null", '{"a":1}', "[null]", "5"])(
       "rhythm-enabled-cells",
     ])
       localStorage.setItem(key, value);
-    const props = { instrument: INSTRUMENTS.flute, onNavigate: () => {} };
+    const props = { instrument: INSTRUMENTS.flute };
     for (const screen of [
-      <ProgressView {...props} />,
-      <Review {...props} />,
+      <Today {...props} level="1C1" onStart={noop} onTools={noop} onLevelChange={noop} />,
+      <Path {...props} level="1C1" onLevelChange={noop} onPractise={noop} />,
+      <Session {...sessionProps} />,
       <ScoreFlashcards instrument={INSTRUMENTS.oboe} />,
       <EarTraining />,
       <RhythmTrainer />,
     ]) {
       show(screen);
-      expect(host.querySelector("h2, p")).toBeTruthy();
+      expect(host.querySelector("h1, h2, p")).toBeTruthy();
     }
   },
 );
@@ -318,38 +298,6 @@ test("a round left open overnight keeps the day it was played", () => {
   expect(loadHistory()).toMatchObject([{ total: 1 }, { total: 1 }]);
 });
 
-test("review: an interval following a scale is not silenced", () => {
-  const later = { box: 1, due: Date.now() + 1e9, reps: 1, lapses: 0 };
-  const due = { ...later, due: 1 };
-  const all = (ids: string[], card = later) =>
-    Object.fromEntries(ids.map((id) => [id, card]));
-  saveDeck("srs2-notes", all(["Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"]));
-  saveDeck("srs2-intervals", {
-    ...all(Array.from({ length: 12 }, (_, i) => String(i + 1))),
-    7: due,
-  });
-  saveDeck("srs2-scales", { "Do|major": due });
-  // Interval root, then a first shuffle that swaps the two cards and a second
-  // that keeps them: the scale comes first.
-  vi.spyOn(Math, "random")
-    .mockReturnValue(0.99)
-    .mockReturnValueOnce(0.5)
-    .mockReturnValueOnce(0);
-  const calls: string[] = [];
-  vi.spyOn(synth, "playInterval").mockImplementation(() => void calls.push("play"));
-  vi.spyOn(synth, "stopSequence").mockImplementation(() => void calls.push("stop"));
-  show(
-    <Review
-      instrument={{ ...INSTRUMENTS.flute, notes: [] }}
-      onNavigate={() => {}}
-    />,
-  );
-  click(button("Révéler"));
-  calls.length = 0;
-  click(button("Su"));
-  expect(calls).toEqual(["stop", "play"]);
-});
-
 test("scales: the guitar's chord charts are not shown as note fingerings", () => {
   show(<Scales instrument={INSTRUMENTS.guitar} />);
   expect(host.querySelector("aside")).toBeNull();
@@ -364,7 +312,7 @@ test.each([
 ] as const)("%s: written notes play at sounding pitch", (id, shift) => {
   vi.stubGlobal("AudioContext", class {});
   const note = vi.spyOn(synth, "playFrequency").mockImplementation(() => {});
-  const sequence = vi.spyOn(synth, "playSequence").mockReturnValue(0);
+  const sequence = vi.spyOn(synth, "playSequence").mockReturnValue();
   const instrument = INSTRUMENTS[id];
   const middleDo = semitoneToFrequency(shift);
 
@@ -381,25 +329,12 @@ test.each([
   click(button("Écouter la note"));
   expect(note).toHaveBeenLastCalledWith(middleDo);
 
-  const later = { box: 1, due: Date.now() + 1e9, reps: 1, lapses: 0 };
-  const all = (ids: string[]) => Object.fromEntries(ids.map((i) => [i, later]));
-  saveDeck("srs2-notes", all(["Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"]));
-  saveDeck("srs2-intervals", all(Array.from({ length: 12 }, (_, i) => String(i + 1))));
-  saveDeck("srs2-scales", { "Do|major": { ...later, due: 1 } });
-  show(<Review instrument={{ ...instrument, notes: [] }} onNavigate={() => {}} />);
+  saveDeck("srs2-notes", {});
+  saveDeck("srs2-scales", { "Do|major": { box: 1, due: 1, reps: 1, lapses: 0 } });
+  show(<Session {...sessionProps} instrument={instrument} skillId={`free-srs2-scales`} />);
   click(button("Révéler"));
-  click(button("Écouter la gamme"));
+  click(button("Écouter"));
   expect(sequence.mock.lastCall![0][0]).toBeCloseTo(middleDo);
-});
-
-test("review: a scale saved as Sol# major is shown as La♭", () => {
-  const later = { box: 1, due: Date.now() + 1e9, reps: 1, lapses: 0 };
-  const all = (ids: string[]) => Object.fromEntries(ids.map((i) => [i, later]));
-  saveDeck("srs2-notes", all(["Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"]));
-  saveDeck("srs2-intervals", all(Array.from({ length: 12 }, (_, i) => String(i + 1))));
-  saveDeck("srs2-scales", { "Sol# Grave|major": { ...later, due: 1 } });
-  show(<Review instrument={{ ...INSTRUMENTS.oboe, notes: [] }} onNavigate={() => {}} />);
-  expect(host.textContent).toContain("La♭ Grave Majeure");
 });
 
 test("progress: a long streak survives many sessions a day", () => {
@@ -420,47 +355,21 @@ test("progress: a long streak survives many sessions a day", () => {
   expect(currentStreak(loadHistory())).toBe(100);
 });
 
-test("progress: only notes with a mistake are to work on", () => {
-  review("srs2-notes", "Do", true);
-  review("srs2-notes", "Ré", false);
-  expect(weakItems("srs2-notes", 3)).toEqual(["Ré"]);
-});
-
 test("rhythm: an off-beat's rest sits on the beat, clear of its note", () => {
   show(
     <RhythmNotation
-      pattern={{ beats: [[0.5]], cellIds: ["offbeat"], onsets: [0.5] }}
+      pattern={{
+        cells: [{ cell: CELLS_BY_ID.offbeat, beat: 0 }],
+        onsets: [0.5],
+        beats: 4,
+        ternary: false,
+      }}
       activeBeat={null}
       onsetStatus={() => null}
     />,
   );
   const x = (tag: string) => Number(host.querySelector(tag)!.getAttribute("cx"));
   expect(x("ellipse") - x("circle")).toBeGreaterThan(24);
-});
-
-test("phone menu: focus moves in, and back to its button on Escape", async () => {
-  show(
-    <AppShell
-      view="home"
-      onViewChange={() => {}}
-      instrumentId="oboe"
-      onInstrumentChange={() => {}}
-    >
-      {null}
-    </AppShell>,
-  );
-  const opener = button("Ouvrir le menu");
-  opener.focus();
-  click(opener);
-  const menu = document.querySelector('[role="dialog"]')!;
-  expect(menu.contains(document.activeElement)).toBe(true);
-  act(() => {
-    document.activeElement!.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-    );
-  });
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
-  await vi.waitFor(() => expect(document.activeElement).toBe(opener));
 });
 
 test("name cards: the fingering window closes in French, back to its button", async () => {
@@ -476,25 +385,133 @@ test("name cards: the fingering window closes in French, back to its button", as
   await vi.waitFor(() => expect(document.activeElement).toBe(opener));
 });
 
-test("phone menu: closes when the screen becomes wide enough for the sidebar", () => {
-  let widen = () => {};
-  vi.stubGlobal("matchMedia", () => ({
-    matches: false,
-    addEventListener: (_: string, fn: () => void) => (widen = fn),
-    removeEventListener: () => {},
-  }));
+
+const step = () => host.querySelector("header span")!.textContent;
+
+test("session: a mistake is graded once and comes back at the end", () => {
+  const card = "tonique|Do majeur";
+  saveDeck("srs2-keys", { [card]: { box: 3, due: 1, reps: 3, lapses: 0 } });
+  const saved = () => JSON.parse(localStorage.getItem("srs2-keys")!)[card];
+  show(<Session {...sessionProps} skillId="1C1-tonique" />);
+  expect(step()).toBe("1/1");
+  click(button("Ré"));
+  expect(host.textContent).toContain("Raté");
+  expect(saved()).toMatchObject({ box: 0, lapses: 1 });
+  expect(step()).toBe("1/2");
+
+  click(button("Suivant"));
+  expect(host.textContent).toContain("À revoir");
+  click(button("Do"));
+  click(button("Suivant"));
+  expect(host.textContent).toContain("Réponses justes : 0 sur 1");
+  expect(saved()).toMatchObject({ box: 0, lapses: 1, reps: 4 });
+});
+
+test("session: leaving half-way logs the answers once", () => {
+  saveDeck("srs2-notes", { Do: { box: 0, due: 1, reps: 1, lapses: 0 } });
+  show(<Session {...sessionProps} skillId="1C1-sol" />);
+  click(button("Do"));
+  show(null);
+  expect(loadHistory()).toMatchObject([{ exercise: "review", correct: 1, total: 1 }]);
+});
+
+test("session: a new card is shown with its answer, then asked", () => {
+  show(<Session {...sessionProps} skillId="1C1-tonique" />);
+  expect(host.textContent).toContain("Do majeur");
+  click(button("J'ai compris"));
+  expect(host.textContent).toContain("Quelle est la tonique ?");
+  click(button("Do"));
+  click(button("Suivant"));
+  expect(host.textContent).toContain("Séance terminée !");
+  expect(host.textContent).toContain("Réponses justes : 1 sur 1");
+});
+
+test("app: the first launch asks for the level, then opens the day", () => {
+  show(<App />);
+  expect(host.textContent).toContain("Bienvenue");
+  click(host.querySelector('input[value="1C2"]')!);
+  click(button("C'est parti"));
+  expect(host.textContent).toContain("Séance du jour");
+  expect(localStorage.getItem("hautbois-level")).toBe('"1C2"');
+});
+
+test("app: tabs change the address, so the back button works", async () => {
+  localStorage.setItem("hautbois-level", '"1C1"');
+  show(<App />);
+  await act(async () => {
+    click(button("Parcours"));
+    await new Promise((done) => setTimeout(done, 20));
+  });
+  expect(host.querySelector("h1")!.textContent).toBe("Parcours");
+  await act(async () => {
+    window.location.hash = "";
+    await new Promise((done) => setTimeout(done, 20));
+  });
+  expect(host.querySelector("h1")!.textContent).toBe("Aujourd'hui");
+});
+
+test("the bass clef puts Fa grave on its line", () => {
+  const cy = (note: string, clef: "sol" | "fa") => {
+    show(<MusicScore notes={[note]} clef={clef} />);
+    return host.querySelector("ellipse")!.getAttribute("cy");
+  };
+  // Second line from the top: Fa in the bass clef, Ré aigu in the treble.
+  expect(cy("Fa Grave", "fa")).toBe(cy("Ré Aigu", "sol"));
+});
+
+test("today: coming back the next day offers a new session", () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 0, 5, 12) });
+  recordSession("review", 1, 1);
   show(
-    <AppShell
-      view="home"
-      onViewChange={() => {}}
-      instrumentId="oboe"
-      onInstrumentChange={() => {}}
-    >
-      {null}
-    </AppShell>,
+    <Today
+      instrument={INSTRUMENTS.flute}
+      level="1C1"
+      onStart={noop}
+      onTools={noop}
+      onLevelChange={noop}
+    />,
   );
-  click(button("Ouvrir le menu"));
-  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-  act(() => widen());
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(host.textContent).toContain("Faite");
+  vi.setSystemTime(new Date(2026, 0, 6, 9));
+  act(() => hide("visible"));
+  expect(host.textContent).not.toContain("Faite");
+});
+
+test("session: starting a rhythm silences the example", () => {
+  vi.stubGlobal("AudioContext", class {});
+  for (const sound of ["playTones", "playClick"] as const)
+    vi.spyOn(synth, sound).mockImplementation(() => {});
+  vi.spyOn(synth, "outputLatencyMs").mockReturnValue(0);
+  const stop = vi.spyOn(synth, "stopSequence").mockImplementation(() => {});
+  saveDeck("srs2-rhythm", { sixteenths: { box: 1, due: 1, reps: 1, lapses: 0 } });
+  show(<Session {...sessionProps} skillId="1C1-srs2-rhythm-sixteenths" />);
+  click(button("Écouter"));
+  stop.mockClear();
+  click(button("Démarrer"));
+  expect(stop).toHaveBeenCalled();
+  expect(button("Écouter").disabled).toBe(true);
+});
+
+test("app: closing a session leaves no dead back press", async () => {
+  const settle = () => new Promise((done) => setTimeout(done, 30));
+  localStorage.setItem("hautbois-level", '"1C1"');
+  window.location.hash = "tools";
+  show(<App />);
+  await act(async () => { await settle(); click(button("Aujourd'hui")); await settle(); });
+  await act(async () => { click(button("Commencer")); await settle(); });
+  await act(async () => { click(button("Quitter la séance")); await settle(); });
+  expect(window.location.hash).toBe("#today");
+  await act(async () => { window.history.back(); await settle(); });
+  expect(window.location.hash).toBe("#tools");
+});
+
+test("app: a damaged address still opens", async () => {
+  localStorage.setItem("hautbois-level", '"1C1"');
+  await act(async () => {
+    window.location.hash = "session/%";
+    await new Promise((done) => setTimeout(done, 20));
+  });
+  show(<App />);
+  expect(host.querySelector("h1")).toBeTruthy();
+  window.location.hash = "";
 });

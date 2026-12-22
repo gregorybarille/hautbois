@@ -20,7 +20,7 @@ interface ChoiceGridProps<T> {
 }
 
 // Grid of answer buttons for an auto-graded quiz card, shared by the ear
-// training drill and the daily review's note/interval cards. Highlights the
+// training drill and the sessions. Highlights the
 // correct choice green and the chosen wrong answer red once answered.
 export function ChoiceGrid<T>({
   options,
@@ -45,7 +45,7 @@ export function ChoiceGrid<T>({
             disabled={!!answer}
             onClick={() => onAnswer(id)}
             className={cn(
-              "h-14 font-semibold disabled:opacity-100",
+              "h-auto min-h-14 py-2 text-base font-semibold whitespace-normal disabled:opacity-100",
               isCorrect &&
                 "border-green-500 bg-green-500/15 text-green-700 dark:text-green-300",
               isWrong &&
@@ -64,17 +64,19 @@ interface FeedbackRowProps {
   answer: ChoiceAnswer | null;
   onNext: () => void;
   t: TFn;
+  focusNext?: boolean;
   // Rendered in place of the correct/incorrect + next button, before an
   // answer is chosen (e.g. a "skip" action).
   idle?: React.ReactNode;
 }
 
 // Correct/incorrect readout + "next" button for an auto-graded quiz card.
-export const FeedbackRow = ({ answer, onNext, t, idle }: FeedbackRowProps) => (
+export const FeedbackRow = ({ answer, onNext, t, focusNext = true, idle }: FeedbackRowProps) => (
   <div className="flex min-h-12 items-center justify-center gap-3">
     {answer ? (
       <>
         <span
+          role="status"
           className={cn(
             "text-lg font-semibold",
             answer.correct
@@ -84,7 +86,7 @@ export const FeedbackRow = ({ answer, onNext, t, idle }: FeedbackRowProps) => (
         >
           {answer.correct ? t("ear.correct") : t("ear.incorrect")}
         </span>
-        <Button onClick={onNext}>
+        <Button autoFocus={focusNext} className="h-12 px-6 text-base" onClick={onNext}>
           {t("ear.next")}
           <ArrowRight className="size-4" />
         </Button>

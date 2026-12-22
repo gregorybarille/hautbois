@@ -1,8 +1,11 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef } from "react";
 import { noteStep, parseNote } from "../../music/notes";
 
+export type Clef = "sol" | "fa";
+
 interface MusicScoreProps {
   notes: string[];
+  clef?: Clef;
   activeNote?: string;
   // Position to keep in view, for staves where a note can appear twice.
   // Defaults to the position of activeNote.
@@ -18,6 +21,7 @@ interface MusicScoreProps {
 
 export const MusicScore = ({
   notes,
+  clef = "sol",
   activeNote,
   activeIndex = activeNote ? notes.indexOf(activeNote) : -1,
   onNoteClick,
@@ -28,9 +32,15 @@ export const MusicScore = ({
 }: MusicScoreProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // The same note sits 12 steps higher in the bass clef.
+  const stepOf = (name: string) => {
+    const step = noteStep(name);
+    return step === null || clef === "sol" ? step : step - 12;
+  };
+
   // Top staff line; pushed down when notes climb past Si Aigu (step -3) so
   // their ledger lines stay inside the box.
-  const topStep = Math.min(-3, ...notes.map((n) => noteStep(n) ?? 0));
+  const topStep = Math.min(-3, ...notes.map((n) => stepOf(n) ?? 0));
   const STAFF_Y_START = 35 - topStep * 5;
   const LINE_SPACING = 10; // Space between lines
   const STEP_HEIGHT = LINE_SPACING / 2; // 5px per note step
@@ -97,19 +107,34 @@ export const MusicScore = ({
       >
         {renderStaffLines()}
 
-        {/* Treble Clef */}
-        <text
-          x={10}
-          y={STAFF_Y_START + 4 * LINE_SPACING - 5}
-          fontFamily="serif"
-          fontSize="65"
-          fill={baseNoteColor}
-        >
-          𝄞
-        </text>
+        {clef === "sol" ? (
+          <text
+            x={10}
+            y={STAFF_Y_START + 4 * LINE_SPACING - 5}
+            fontFamily="serif"
+            fontSize="65"
+            fill={baseNoteColor}
+          >
+            𝄞
+          </text>
+        ) : (
+          // Drawn, not text: few fonts place 𝄢 with its dots around the Fa line.
+          <g fill={baseNoteColor}>
+            <circle cx={15} cy={STAFF_Y_START + 10} r={4} />
+            <path
+              d={`M 12 ${STAFF_Y_START + 9} C 12 ${STAFF_Y_START - 3}, 33 ${STAFF_Y_START - 3}, 33 ${STAFF_Y_START + 11} C 33 ${STAFF_Y_START + 22}, 22 ${STAFF_Y_START + 30}, 10 ${STAFF_Y_START + 35}`}
+              fill="none"
+              stroke={baseNoteColor}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            <circle cx={39} cy={STAFF_Y_START + 5} r={2} />
+            <circle cx={39} cy={STAFF_Y_START + 15} r={2} />
+          </g>
+        )}
 
         {notes.map((noteName, index) => {
-          const step = noteStep(noteName);
+          const step = stepOf(noteName);
           if (step === null) return null;
           const accidental = parseNote(noteName)?.accidental ?? 0;
 

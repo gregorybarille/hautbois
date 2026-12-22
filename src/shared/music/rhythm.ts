@@ -1,73 +1,143 @@
-// Rhythmic pattern generation for the tapping trainer. A pattern is one bar
-// of 4 beats; each beat holds onset positions (fractions of a beat) where a
-// tap is expected. Onsets are also exposed as absolute beat positions.
+// Rhythm vocabulary and pattern generation for the tapping drills. A pattern is
+// one bar, 4/4 or 6/8, made of cells; onsets are absolute beat positions.
 
-export const BEATS_PER_BAR = 4;
-
-// Rhythmic cell vocabulary: one beat's worth of onset fractions, plus the id
-// used both for the type picker and for choosing how RhythmNotation draws
-// the cell (quarter/rest get a single centered symbol, the rest use their
-// literal onset fractions so the notation lines up with the tap grid below).
-export interface RhythmCellType {
+export interface RhythmCell {
   id: string;
   labelKey: string;
-  onsets: number[];
+  // Written values in quarter notes, negative for a rest (-0.5: eighth rest).
+  // 1/3 is an eighth note of a triplet.
+  values: number[];
+  ternary?: boolean; // the beat is a dotted quarter
 }
 
-export const RHYTHM_CELL_TYPES: RhythmCellType[] = [
-  { id: "quarter", labelKey: "rhythm.cellTypes.quarter", onsets: [0] },
-  { id: "rest", labelKey: "rhythm.cellTypes.rest", onsets: [] },
-  { id: "eighths", labelKey: "rhythm.cellTypes.eighths", onsets: [0, 0.5] },
-  { id: "offbeat", labelKey: "rhythm.cellTypes.offbeat", onsets: [0.5] },
-  {
-    id: "sixteenths",
-    labelKey: "rhythm.cellTypes.sixteenths",
-    onsets: [0, 0.25, 0.5, 0.75],
-  },
-  { id: "dotted", labelKey: "rhythm.cellTypes.dotted", onsets: [0, 0.75] },
+const cell = (id: string, values: number[], ternary = false): RhythmCell => ({
+  id,
+  labelKey: `rhythm.cellTypes.${id}`,
+  values,
+  ternary,
+});
+
+export const RHYTHM_CELL_TYPES: RhythmCell[] = [
+  cell("quarter", [1]),
+  cell("rest", [-1]),
+  cell("eighths", [0.5, 0.5]),
+  cell("half", [2]),
+  cell("dottedHalf", [3]),
+  cell("whole", [4]),
+  cell("halfRest", [-2]),
+  cell("sixteenths", [0.25, 0.25, 0.25, 0.25]),
+  cell("offbeat", [-0.5, 0.5]),
+  cell("eighthRest", [0.5, -0.5]),
+  cell("dotted", [0.75, 0.25]),
+  cell("triplet", [1 / 3, 1 / 3, 1 / 3]),
+  cell("eighthTwoSixteenths", [0.5, 0.25, 0.25]),
+  cell("twoSixteenthsEighth", [0.25, 0.25, 0.5]),
+  cell("dottedQuarter", [1.5, 0.5]),
+  cell("syncopation", [0.5, 1, 0.5]),
+  cell("tBeat", [1.5], true),
+  cell("tHalf", [3], true),
+  cell("tRest", [-1.5], true),
+  cell("tEighths", [0.5, 0.5, 0.5], true),
+  cell("tSixteenths", [0.25, 0.25, 0.25, 0.25, 0.25, 0.25], true),
+  cell("tQuarterEighth", [1, 0.5], true),
+  cell("tQuarterRest", [1, -0.5], true),
+  cell("tSiciliana", [0.75, 0.25, 0.5], true),
+  cell("tEighthRests", [0.5, -0.5, -0.5], true),
+  cell("tRestEighths", [-0.5, 0.5, 0.5], true),
+  cell("tRestEighth", [-1, 0.5], true),
 ];
 
 export const RHYTHM_CELL_TYPE_IDS = RHYTHM_CELL_TYPES.map((c) => c.id);
+// What the free drill starts with.
+export const DEFAULT_CELL_IDS = ["quarter", "rest", "eighths", "half", "sixteenths"];
 
-const CELLS_BY_ID: Record<string, RhythmCellType> = Object.fromEntries(
+export const CELLS_BY_ID: Record<string, RhythmCell> = Object.fromEntries(
   RHYTHM_CELL_TYPES.map((c) => [c.id, c]),
 );
 
 export interface RhythmPattern {
-  beats: number[][]; // per-beat onset fractions
-  cellIds: string[]; // per-beat cell type id, for notation rendering
-  onsets: number[]; // absolute beat positions (e.g. 0, 0.5, 1, 2.75)
+  cells: { cell: RhythmCell; beat: number }[]; // with the beat each starts on
+  onsets: number[]; // beat positions to tap (e.g. 0, 0.5, 1, 2.75)
+  beats: number; // beats in the bar
+  ternary: boolean;
 }
+
+// Length of one beat, in quarter notes.
+export const beatValue = (ternary?: boolean) => (ternary ? 1.5 : 1);
+
+// Each value of a cell with its position, in beats from the start of the cell.
+export function cellNotes(c: RhythmCell): { value: number; at: number }[] {
+  let at = 0;
+  return c.values.map((value) => {
+    const note = { value, at: at / beatValue(c.ternary) };
+    at += Math.abs(value);
+    return note;
+  });
+}
+
+export const cellBeats = (c: RhythmCell) =>
+  Math.round(
+    c.values.reduce((sum, v) => sum + Math.abs(v), 0) / beatValue(c.ternary),
+  );
 
 const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
-// Generate a bar using only the given cell types (falls back to the full
-// vocabulary if none are selected). The downbeat always gets a quarter note
-// so the count-in / tap alignment has a clear anchor.
-export function generatePattern(cellTypeIds: string[]): RhythmPattern {
-  const vocab = cellTypeIds.length > 0 ? cellTypeIds : RHYTHM_CELL_TYPE_IDS;
-  const types = vocab.map((id) => CELLS_BY_ID[id]).filter(Boolean);
-  const pool = types.length > 0 ? types : RHYTHM_CELL_TYPES;
-  const quarter = CELLS_BY_ID.quarter;
+// Generate a bar from the given cell types (all if none are known), always
+// with `required` in it if given. The first beat is a plain beat when there is
+// room, so the count-in has a clear anchor.
+export function generatePattern(
+  cellTypeIds: string[],
+  required?: string,
+): RhythmPattern {
+  const known = cellTypeIds.map((id) => CELLS_BY_ID[id]).filter(Boolean);
+  const vocab = known.length > 0 ? known : RHYTHM_CELL_TYPES;
+  const must = required ? CELLS_BY_ID[required] : undefined;
+  const ternary = Boolean((must ?? pick(vocab)).ternary);
+  const beats = ternary ? 2 : 4;
+  const anchor = CELLS_BY_ID[ternary ? "tBeat" : "quarter"];
+  const pool = vocab.filter((c) => Boolean(c.ternary) === ternary);
+  // A cell as long as the bar leaves no room for the anchor.
+  const drawn = must ?? pick(pool);
+  const main = must || cellBeats(drawn) === beats ? drawn : undefined;
 
-  let cellIds: string[] = [];
-  let beats: number[][] = [];
+  // Retry until the bar has enough to tap.
+  for (let attempt = 0; ; attempt++) {
+    const chosen: RhythmCell[] = [];
+    let left = beats - (main ? cellBeats(main) : 0);
+    if (left > 0) {
+      chosen.push(anchor);
+      left -= 1;
+    }
+    while (left > 0) {
+      const fitting = pool.filter(
+        (c) =>
+          cellBeats(c) <= left && (c.id !== "halfRest" || (beats - left) % 2 === 0),
+      );
+      const next = fitting.length > 0 ? pick(fitting) : anchor;
+      chosen.push(next);
+      left -= cellBeats(next);
+    }
+    if (main) {
+      // A half rest is only written on beat 1 or 3.
+      const first = main.id === "halfRest" ? chosen.length : Math.min(1, chosen.length);
+      const place = first + Math.floor(Math.random() * (chosen.length - first + 1));
+      chosen.splice(place, 0, main);
+    }
 
-  // Retry until we get a musically usable bar (clear downbeat, enough hits).
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const chosen = Array.from({ length: BEATS_PER_BAR }, (_, i) =>
-      i === 0 ? quarter : pick(pool),
+    let beat = 0;
+    const cells = chosen.map((c) => {
+      const placed = { cell: c, beat };
+      beat += cellBeats(c);
+      return placed;
+    });
+    const onsets = cells.flatMap(({ cell: c, beat: start }) =>
+      cellNotes(c)
+        .filter((n) => n.value > 0)
+        .map((n) => start + n.at),
     );
-    cellIds = chosen.map((c) => c.id);
-    beats = chosen.map((c) => c.onsets);
-    const total = beats.reduce((sum, cell) => sum + cell.length, 0);
-    if (total >= 3) break;
+    if (main || onsets.length >= beats - 1 || attempt >= 20)
+      return { cells, onsets, beats, ternary };
   }
-
-  const onsets: number[] = [];
-  beats.forEach((cell, i) => cell.forEach((frac) => onsets.push(i + frac)));
-
-  return { beats, cellIds, onsets };
 }
 
 export interface OnsetResult {
@@ -85,15 +155,23 @@ export interface TapScore {
 }
 
 // Score taps (ms from the bar's downbeat) against the expected onsets. The
-// tolerance stays just under the bar's shortest note value (eighth or
-// sixteenth), so playing that much off never counts as right.
+// tolerance stays just under the bar's shortest note value (an eighth at
+// most), so playing that much off never counts as right.
 export function scoreTaps(
   onsets: number[],
   taps: number[],
   beatMs: number,
+  beats = 4,
 ): TapScore {
-  const hasSixteenths = onsets.some((onset) => !Number.isInteger(onset * 2));
-  const tolerance = Math.min(220, (hasSixteenths ? 0.225 : 0.45) * beatMs);
+  const marks = [...onsets, ...Array.from({ length: beats + 1 }, (_, i) => i)].sort(
+    (a, b) => a - b,
+  );
+  const shortest = marks
+    .slice(1)
+    .map((mark, i) => mark - marks[i])
+    .filter((gap) => gap > 0.01)
+    .reduce((a, b) => Math.min(a, b), 0.5);
+  const tolerance = Math.min(220, 0.9 * shortest * beatMs);
   const used = new Set<number>();
   let errorSum = 0;
 
@@ -113,7 +191,7 @@ export function scoreTaps(
   // Extra taps are those beyond the expected number, so a badly timed tap is
   // not punished twice. Unmatched taps on the last count-in beat or the next
   // downbeat are just the player keeping time.
-  const barEnd = (BEATS_PER_BAR - 0.125) * beatMs;
+  const barEnd = (beats - 0.125) * beatMs;
   const inBar = taps.filter(
     (tap, i) => used.has(i) || (tap >= 0 && tap < barEnd),
   ).length;
@@ -128,4 +206,21 @@ export function scoreTaps(
     meanErrorMs: hits ? Math.round(errorSum / hits) : 0,
     perOnset,
   };
+}
+
+// Whether the cell being practised was played right. The rest of the bar is
+// easy, so its notes alone must not be enough.
+export function cellPassed(
+  pattern: RhythmPattern,
+  cellId: string,
+  result: TapScore,
+): boolean {
+  const cellHit = pattern.cells
+    .filter(({ cell: c }) => c.id === cellId)
+    .every(({ cell: c, beat }) =>
+      result.perOnset
+        .filter(({ onset }) => onset >= beat && onset < beat + cellBeats(c))
+        .every(({ hit }) => hit),
+    );
+  return cellHit && result.extra === 0 && result.score / result.total >= 0.8;
 }

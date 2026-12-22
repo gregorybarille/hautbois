@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { ChoiceGrid, FeedbackRow } from "@/shared/components/quiz";
-import { cn } from "@/lib/utils";
+import { Chips, Customize } from "@/shared/components/Customize";
 import {
   INTERVALS,
   INTERVAL_IDS,
@@ -63,13 +63,10 @@ export const EarTraining = () => {
     playQuestion(q);
   };
 
-  const toggleInterval = (id: string) => {
-    const has = activeIds.includes(id);
-    if (has && activeIds.length === 1) return; // keep at least one enabled
-    const next = has ? activeIds.filter((x) => x !== id) : [...activeIds, id];
+  const changeIntervals = (next: string[]) => {
     setEnabledIds(next);
     // The current question's answer button just disappeared.
-    if (!answer && has && id === String(question.semitones)) nextQuestion(next);
+    if (!answer && !next.includes(String(question.semitones))) nextQuestion(next);
   };
 
   const handleAnswer = (chosen: number) => {
@@ -90,41 +87,12 @@ export const EarTraining = () => {
     : null;
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       <div>
         <h2 className="text-2xl font-bold text-foreground">
           {t("menu.earTraining.title")}
         </h2>
         <p className="text-muted-foreground">{t("ear.instructions")}</p>
-      </div>
-
-      {/* Which interval types to practice */}
-      <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {t("ear.selectIntervals")}
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {INTERVALS.map((interval) => {
-            const id = String(interval.semitones);
-            const active = activeIds.includes(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleInterval(id)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                  active
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {t(interval.labelKey)}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {!audioOk && (
@@ -177,6 +145,18 @@ export const EarTraining = () => {
           </Button>
         }
       />
+
+      <Customize>
+        <Chips
+          label={t("ear.selectIntervals")}
+          options={INTERVALS.map((i) => ({
+            id: String(i.semitones),
+            label: t(i.labelKey),
+          }))}
+          active={activeIds}
+          onChange={changeIntervals}
+        />
+      </Customize>
     </div>
   );
 };

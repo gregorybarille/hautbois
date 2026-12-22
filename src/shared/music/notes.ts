@@ -1,11 +1,12 @@
 // Shared model for the app's French note-name convention:
-// "Do", "Fa#", "Si♭", plus an optional register suffix (" Grave", " Aigu",
-// " Suraigu", " Contre-aigu") giving the octave relative to the middle one (C4).
+// "Do", "Fa#", "Si♭", plus an optional register suffix (" Contre-grave",
+// " Grave", " Aigu", " Suraigu", " Contre-aigu") giving the octave relative to the middle one (C4).
 export type NoteBase = "Do" | "Ré" | "Mi" | "Fa" | "Sol" | "La" | "Si";
-export type Register = "grave" | "middle" | "aigu" | "suraigu" | "contre-aigu";
+export type Register = "contre-grave" | "grave" | "middle" | "aigu" | "suraigu" | "contre-aigu";
 
 // Octaves above the middle octave, and the name suffix, of each register.
 const REGISTER_OCTAVES: Record<Register, number> = {
+  "contre-grave": -2,
   grave: -1,
   middle: 0,
   aigu: 1,
@@ -13,6 +14,7 @@ const REGISTER_OCTAVES: Record<Register, number> = {
   "contre-aigu": 3,
 };
 const REGISTER_SUFFIXES: Record<Register, string> = {
+  "contre-grave": " Contre-grave",
   grave: " Grave",
   middle: "",
   aigu: " Aigu",
@@ -51,8 +53,8 @@ const BASE_SEMITONES: Record<NoteBase, number> = {
 
 export const NOTE_BASES = Object.keys(BASE_STEPS) as NoteBase[];
 
-// Registers offered in the exercises' pickers; the two above "aigu" only
-// exist in the fingering charts.
+// Registers offered in the exercises' pickers; the others only exist in the
+// fingering charts and in the bass clef.
 export const REGISTERS: Register[] = ["grave", "middle", "aigu"];
 
 // Apply a register to a plain (or already-accidental'd) note name, e.g.
@@ -60,6 +62,15 @@ export const REGISTERS: Register[] = ["grave", "middle", "aigu"];
 export function withRegister(name: string, register: Register): string {
   return name + REGISTER_SUFFIXES[register];
 }
+
+// Natural notes from one semitone to another (C4 = 0), low to high.
+export const naturalsBetween = (low: number, high: number): string[] =>
+  (Object.keys(REGISTER_SUFFIXES) as Register[])
+    .flatMap((register) => NOTE_BASES.map((base) => withRegister(base, register)))
+    .filter((name) => {
+      const semitone = noteSemitone(name)!;
+      return semitone >= low && semitone <= high;
+    });
 
 // The 12 pitch classes in ascending order, using the app's spelling
 // convention (sharps for Do/Fa/Sol, flats for Mi/Si).
