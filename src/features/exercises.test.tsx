@@ -14,6 +14,7 @@ import { CELLS_BY_ID } from "@/shared/music/rhythm";
 import { semitoneToFrequency } from "@/shared/music/theory";
 import { saveDeck } from "@/shared/srs/scheduler";
 import * as synth from "@/shared/audio/synth";
+import * as questions from "@/shared/curriculum/question";
 import { ThemeProvider } from "@/shared/theme/ThemeProvider";
 import App from "@/App";
 import { MusicScore } from "@/shared/components/music/MusicScore";
@@ -906,4 +907,123 @@ test("a copy without the settings of the free drills leaves them alone", () => {
   localStorage.setItem("srs2-keys", "{}");
   expect(restoreBackup({ "srs2-notes": "{}" })).toBe(true);
   expect({ ...localStorage }).toEqual({ "ear-enabled-intervals": '["3"]', "srs2-notes": "{}" });
+});
+
+test.each([
+  [true, true, true],
+  [true, false, false],
+  [false, true, false],
+])("dictation of notes and rhythm: rhythm %s and notes %s give %s", (rhythmRight, notesRight, passed) => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  const built = vi.spyOn(questions, "buildQuestion");
+  show(<Session {...sessionProps} level="2C1" skillId="2C1-rythmee" />);
+  while (button("J'ai compris")) click(button("J'ai compris"));
+  const { rhythm, sequence } = built.mock.results.slice(-1)[0].value as questions.Question;
+  const bars = () => [...host.querySelectorAll("main .grid button")];
+  expect(bars()).toHaveLength(4);
+  expect(button("Valider")).toBeUndefined();
+  const chosen = rhythm!.options.findIndex((o) => (o.id === rhythm!.answer) === rhythmRight);
+  (bars()[chosen] as HTMLElement).focus();
+  let announced: string | null = null;
+  const title = host.querySelector("h1")!;
+  title.addEventListener("focus", () => (announced = title.textContent));
+  click(bars()[chosen]);
+  expect(announced).toContain("Et les notes");
+  expect(host.querySelector("[role=status]")!.textContent).toContain(rhythmRight ? "juste" : "raté");
+  expect(document.activeElement?.tagName).toBe("H1");
+  for (const note of sequence!.expected.slice(1))
+    click(button(notesRight ? note : note === "Do" ? "Ré" : "Do"));
+  click(button("Valider"));
+  expect(host.querySelector("footer [role=status]")!.textContent).toBe(passed ? "Correct !" : "Raté");
+  // The next dictation starts with its rhythm again.
+  click(host.querySelector("footer button")!);
+  expect(bars()).toHaveLength(4);
+  expect(host.querySelector("h1")!.textContent).toContain("Quel est son rythme");
+});
+
+test("metronome: steady clicks, the first of each bar accented, changed on the way and stopped", async () => {
+  vi.useFakeTimers();
+  const clicks: { at: number; frequency: number }[] = [];
+  const start = Date.now();
+  const now = () => (Date.now() - start) / 1000;
+  vi.stubGlobal("AudioContext", class {
+    state = "running";
+    destination = {};
+    get currentTime() { return now(); }
+    createOscillator = () => {
+      const frequency = { value: 0 };
+      return { frequency, connect: () => ({ connect() {} }), stop() {}, start: (at: number) => clicks.push({ at, frequency: frequency.value }) };
+    };
+    createGain = () => ({ context: this, connect() {}, disconnect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} } });
+  });
+  vi.resetModules(); // the audio context is made once per page
+  const { Metronome } = await import("./metronome");
+  localStorage.setItem("hautbois-metronome", '{"bpm":120,"beats":3}');
+  show(<Metronome />);
+  click(button("Démarrer"));
+  act(() => vi.advanceTimersByTime(3000));
+  expect(clicks.length).toBeGreaterThanOrEqual(6);
+  clicks.slice(1).forEach((c, i) => expect(c.at - clicks[i].at).toBeCloseTo(0.5));
+  expect(clicks.slice(0, 6).map((c) => c.frequency)).toEqual([1600, 1100, 1100, 1600, 1100, 1100]);
+  for (let i = 0; i < 60; i++) click(button("Plus lent"));
+  act(() => vi.advanceTimersByTime(4000));
+  const [before, last] = clicks.slice(-2);
+  expect(last.at - before.at).toBeCloseTo(1);
+  click(button("Arrêter"));
+  const { length } = clicks;
+  act(() => vi.advanceTimersByTime(3000));
+  expect(clicks).toHaveLength(length);
+  expect(JSON.parse(localStorage.getItem("hautbois-metronome")!)).toEqual({ bpm: 60, beats: 3 });
+});
+
+test("metronome: goes on when the page is hidden, and after an interruption", async () => {
+  vi.useFakeTimers();
+  const clicks: number[] = [];
+  let hidden = false;
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  const setHidden = (value: boolean) =>
+    act(() => {
+      hidden = value;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  const release = vi.fn();
+  const request = vi.fn(async () => ({ release }));
+  vi.stubGlobal("navigator", { language: "fr", wakeLock: { request } });
+  const start = Date.now();
+  let frozen: number | null = null; // the audio clock, when interrupted
+  let lost = 0;
+  const now = () => frozen ?? (Date.now() - start) / 1000 - lost;
+  vi.stubGlobal("AudioContext", class {
+    destination = {};
+    get state() { return frozen === null ? "running" : "interrupted"; }
+    get currentTime() { return now(); }
+    resume = async () => {
+      if (hidden || frozen === null) return;
+      lost = (Date.now() - start) / 1000 - frozen;
+      frozen = null;
+    };
+    createOscillator = () => ({ frequency: {}, connect: () => ({ connect() {} }), stop() {}, start: (at: number) => clicks.push(at) });
+    createGain = () => ({ context: this, connect() {}, disconnect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} } });
+  });
+  vi.resetModules();
+  const { Metronome } = await import("./metronome");
+  localStorage.setItem("hautbois-metronome", '{"bpm":120,"beats":4}');
+  show(<Metronome />);
+  click(button("Démarrer"));
+  act(() => vi.advanceTimersByTime(1000));
+  const scheduled = clicks.length;
+  setHidden(true);
+  // Enough at once to wait for the next timer, up to a second later.
+  expect(clicks.length).toBeGreaterThanOrEqual(scheduled + 2);
+  frozen = now();
+  act(() => vi.advanceTimersByTime(5000));
+  const { length } = clicks;
+  setHidden(false);
+  await act(async () => vi.advanceTimersByTime(4000));
+  expect(clicks.length).toBeGreaterThanOrEqual(length + 4);
+  clicks.slice(1).forEach((at, i) => expect(at - clicks[i]).toBeCloseTo(0.5));
+  expect(request).toHaveBeenCalledTimes(2);
+  await act(async () => click(button("Arrêter")));
+  expect(release).toHaveBeenCalledOnce();
 });

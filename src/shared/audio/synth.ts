@@ -137,3 +137,48 @@ export function playInterval(rootSemitone: number, semitones: number): void {
     2,
   );
 }
+
+// Clicks until the returned function is called. They are placed on the audio
+// clock a little ahead, as page timers are too irregular to keep time.
+// `settings` is read at each beat, so they can change on the way.
+export function startMetronome(
+  settings: () => { bpm: number; beats: number },
+  onBeat: (beat: number) => void,
+): () => void {
+  const audio = getContext();
+  if (!audio) return () => {};
+  stopSequence();
+  const output = audio.createGain();
+  output.connect(audio.destination);
+  let next = audio.currentTime + 0.1;
+  let beat = 0;
+  let stopped = false;
+  const schedule = () => {
+    // After a call or a sleep, the sound may not come back by itself.
+    if (!document.hidden && audio.state !== "running") audio.resume().catch(() => {});
+    // After a pause, go on from now.
+    if (next < audio.currentTime) next = audio.currentTime + 0.05;
+    // Timers only run once a second in a hidden page.
+    const until = audio.currentTime + (document.hidden ? 1.5 : 0.2);
+    while (next < until) {
+      const { bpm, beats } = settings();
+      const current = beat < beats ? beat : 0;
+      scheduleTone(audio, current === 0 ? 1600 : 1100, next, 0.05, output);
+      window.setTimeout(
+        () => !stopped && onBeat(current),
+        (next - audio.currentTime) * 1000 + outputLatencyMs(),
+      );
+      next += 60 / bpm;
+      beat = current + 1;
+    }
+  };
+  schedule();
+  const timer = window.setInterval(schedule, 50);
+  document.addEventListener("visibilitychange", schedule);
+  return () => {
+    stopped = true;
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", schedule);
+    output.disconnect();
+  };
+}

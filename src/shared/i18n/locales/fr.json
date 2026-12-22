@@ -50,6 +50,10 @@
     "rhythm": {
       "title": "Rythme",
       "description": "Taper un rythme avec le métronome"
+    },
+    "metronome": {
+      "title": "Métronome",
+      "description": "Garder le tempo en jouant"
     }
   },
   "ear": {
@@ -133,6 +137,13 @@
     "extra": "taps en trop",
     "noAudioTitle": "Audio non disponible",
     "noAudio": "Votre navigateur ne supporte pas la synthèse audio."
+  },
+  "metronome": {
+    "tempo": "Tempo",
+    "slower": "Plus lent",
+    "faster": "Plus vite",
+    "beats": "Temps par mesure",
+    "stop": "Arrêter"
   },
   "review": {
     "reveal": "Révéler",
@@ -268,6 +279,8 @@
     "erase": "Effacer la dernière note",
     "check": "Valider",
     "hearWritten": "Ce qui est écrit",
+    "rhythmRight": "Rythme juste",
+    "rhythmWrong": "Rythme raté. Voici le bon :",
     "hearTransposed": "Version transposée"
   }
 }

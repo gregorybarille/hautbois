@@ -39,6 +39,7 @@ import {
   LevelId,
   Skill,
   keyNotes,
+  rhythmsMet,
   signatureOf,
 } from "./curriculum";
 import { TUNE_KEYS, alterMelody, drawMelody, inKey } from "./melody";
@@ -64,6 +65,8 @@ export interface Question {
   text?: string;
   staff?: Staff;
   sequence?: { expected: string[]; given: number };
+  // The rhythm of the notes, to choose first.
+  rhythm?: { prompt: string; options: Option[]; answer: string };
   // What the staff shows once the question is answered.
   solution?: Staff;
   // A second staff with its sound, shown with the answer.
@@ -92,6 +95,22 @@ const TONIC = [-12, 0, 4, 7];
 const SUBDOMINANT = [-7, 0, 5, 9];
 const DOMINANT = [-5, -1, 2, 7];
 const SUBMEDIANT = [-3, 0, 4, 9];
+
+// Bars of a bass note then chords, as in a waltz: only their length changes.
+// An octave up: phone speakers would lose the bass, the only sound of beat 1.
+const accompaniment = (beats: number): Sound =>
+  [
+  ...Array.from({ length: Math.ceil(12 / beats) }, (_, bar) => {
+    const [bass, ...chord] = [TONIC, SUBDOMINANT, DOMINANT][bar % 3];
+    return [bass, ...Array.from({ length: beats - 1 }, () => chord)];
+  }).flat(),
+  TONIC,
+].map((sound) => (Array.isArray(sound) ? sound.map((n) => n + 12) : sound + 12));
+const metre = (beats: number) => ({
+  label: `À ${beats} temps`,
+  sound: () => accompaniment(beats),
+  rate: 2.5,
+});
 
 // Before any cadence, so that only its two last chords tell which it is.
 const opening = () =>
@@ -172,6 +191,10 @@ const EAR: Record<string, { label: string; sound: () => Sound; rate?: number }> 
     sound: () => [...opening(), DOMINANT, SUBMEDIANT],
     rate: 1.3,
   },
+  "temps:2": metre(2),
+  "temps:3": metre(3),
+  "temps:4": metre(4),
+  "temps:5": metre(5),
   "pulse:binaire": {
     label: "Binaire (par 2)",
     sound: () => Array.from({ length: 12 }, (_, i) => (i % 2 ? 0 : 12)),
@@ -186,6 +209,7 @@ const EAR: Record<string, { label: string; sound: () => Sound; rate?: number }> 
 const EAR_PROMPTS: Record<string, string> = {
   phrase: "Comment la phrase se termine-t-elle ?",
   cadence: "Quelle cadence entendez-vous ?",
+  temps: "À combien de temps est cette mesure ?",
   pulse: "Le rythme est-il binaire ou ternaire ?",
   accord: "Quel accord entendez-vous ?",
   renversement: "Dans quel état est cet accord majeur ?",
@@ -334,12 +358,37 @@ function cellBar(id: string): { pattern: RhythmPattern; bpm: number } {
   return { pattern, bpm: ternary || slowTolerance(id) ? 45 : 60 };
 }
 
-const rhythmTones = (pattern: RhythmPattern, beat: number): Tone[] =>
-  pattern.cells.flatMap(({ cell, beat: start }) =>
-    cellSounds(cell).map((n) => ({
-      frequency: 660,
-      at: (start + n.at) * beat,
-      duration: n.length * beat * 0.9,
+const rhythmTones = (pattern: RhythmPattern, beat: number, frequencies?: number[]): Tone[] =>
+  pattern.cells
+    .flatMap(({ cell, beat: start }) =>
+      cellSounds(cell).map((n) => ({ at: start + n.at, length: n.length })),
+    )
+    .map(({ at, length }, i) => ({
+      frequency: frequencies?.[i] ?? 660,
+      at: at * beat,
+      duration: length * beat * 0.9,
+    }));
+
+// The rhythm after a bar of clicks. The pulse goes on under it: silences could
+// not be told without it.
+const countedTones = (pattern: RhythmPattern, beat: number, frequencies?: number[]): Tone[] => [
+  ...Array.from({ length: 2 * pattern.beats }, (_, i) => ({
+    frequency: i % pattern.beats === 0 ? 1600 : 1100,
+    at: i * beat,
+    duration: 0.05,
+  })),
+  ...rhythmTones(pattern, beat, frequencies).map((tone) => ({
+    ...tone,
+    at: tone.at + pattern.beats * beat,
+  })),
+];
+
+const barOptions = (bars: RhythmPattern[], t: TFunction): Option[] =>
+  shuffle(
+    bars.map((bar, i) => ({
+      id: String(i),
+      label: bar.cells.map(({ cell }) => t(cell.labelKey)).join(" – "),
+      pattern: bar,
     })),
   );
 
@@ -366,8 +415,8 @@ export function buildQuestion(
 ): Question {
   // Without whole octaves: phone speakers barely play the guitar's low notes.
   const transpose = (instrument.transpose ?? 0) % 12;
-  const playNotes = (notes: string[]) =>
-    playSequence(notes.map((n) => semitoneToFrequency(noteSemitone(n)! + transpose)));
+  const frequencyOf = (note: string) => semitoneToFrequency(noteSemitone(note)! + transpose);
+  const playNotes = (notes: string[]) => playSequence(notes.map(frequencyOf));
   const choice = (
     pool: Option[],
     rest: Omit<Question, "kind" | "options" | "answer" | "answerLabel">,
@@ -424,6 +473,83 @@ export function buildQuestion(
       play: () => playNotes(notes),
     };
   };
+  // A tune from a given note to the tonic, then its chord: which key is it?
+  const tonality = (level: LevelId): Question => {
+    // Keys learnt at the levels before, by each note of their tonic chord.
+    const keys = LEVEL_IDS.slice(0, LEVEL_IDS.indexOf(level)).flatMap((id) => KEYS[id]);
+    const withNote = (note: string) => keys.filter((key) => tonicChord(key).includes(note));
+    const first = pick(
+      [...new Set(keys.flatMap(tonicChord))].filter((note) => withNote(note).length >= MAX_CHOICES),
+    );
+    const offered = shuffle(withNote(first)).slice(0, MAX_CHOICES);
+    const right = pick(offered);
+    return {
+      kind: "choice",
+      prompt: "La première note est écrite. Dans quelle tonalité est la mélodie ?",
+      staff: { notes: [first], clef: "sol" },
+      options: offered.map(({ name }) => ({ id: name, label: name })),
+      answer: right.name,
+      answerLabel: right.name,
+      play: (id = right.name) => {
+        const key = KEY_BY_NAME[id];
+        const place = tonicChord(key).indexOf(first);
+        const scale = SCALE_TYPES_BY_ID[key.type].intervals;
+        const tonic = noteSemitone(first)! - scale[2 * place] + transpose;
+        const tune = [[0, 1, 2, 3, 4], [2, 3, 4, 3, 2], [4, 3, 2, 3, 4]][place];
+        playSequence([
+          ...[...tune, 2, 1, 0].map((degree) => semitoneToFrequency(tonic + scale[degree])),
+          [0, 2, 4].map((degree) => semitoneToFrequency(tonic + scale[degree])),
+        ]);
+      },
+      autoplay: true,
+      comparable: true,
+    };
+  };
+  // A bar to write down: its rhythm among four, then its notes.
+  const fullDictation = (level: LevelId, clef: Clef): Question => {
+    const met = rhythmsMet(level);
+    let bars: RhythmPattern[];
+    let bpm: number;
+    do {
+      const id = pick(met);
+      const bar = cellBar(id);
+      bpm = bar.bpm;
+      bars = [bar.pattern, ...similarPatterns(bar.pattern, id, met, MAX_CHOICES - 1)];
+      // Alike in length, or the number of notes would tell which it is.
+    } while (
+      bars.length < MAX_CHOICES ||
+      bars.some(({ onsets }) => onsets.length < 4 || onsets.length > 7)
+    );
+    // Slow as soon as one of the four has a rhythm that is hard to tell.
+    if (bars.some(({ cells }) => cells.some(({ cell }) => slowTolerance(cell.id)))) bpm = 45;
+    const answer = Math.floor(Math.random() * bars.length);
+    const pattern = bars[answer];
+    const key = pick(TUNE_KEYS[level]);
+    const signature = signatureOf(key);
+    const notes = drawMelody(level, clef, true, key, pattern.onsets.length);
+    const expected = notes.map((note) => parseNote(note)!.base);
+    return {
+      kind: "notes",
+      prompt: `Et les notes, en ${key.name} ? La première est donnée.`,
+      rhythm: {
+        prompt: "Une mesure de décompte, puis une mélodie. Quel est son rythme ?",
+        options: barOptions(bars, t),
+        answer: String(answer),
+      },
+      pattern,
+      staff: { notes: notes.slice(0, 1), clef, signature },
+      solution: { notes, clef, signature },
+      sequence: { expected, given: 1 },
+      options: [],
+      answer: item,
+      answerLabel: expected.join(" – "),
+      play: () =>
+        playTones(
+          countedTones(pattern, 60 / bpm, notes.map((note) => frequencyOf(inKey(note, key)))),
+        ),
+      autoplay: true,
+    };
+  };
   const poolIds = skill.pool ?? skill.items;
   // Its answers, and those of the later skills already started that ask it too:
   // what they add would otherwise only be offered when it is right.
@@ -469,6 +595,8 @@ export function buildQuestion(
     case DECK.melody: {
       const [exercise, level, clef] = item.split("|") as [string, LevelId, Clef];
       if (exercise === "transpose") return transposition(item);
+      if (exercise === "tonalite") return tonality(level);
+      if (exercise === "rythmee") return fullDictation(level, clef);
       const heardOnly = exercise !== "groupe";
       const key = heardOnly ? pick(TUNE_KEYS[level]) : KEY_BY_NAME["Do majeur"];
       const signature = signatureOf(key);
@@ -615,28 +743,10 @@ export function buildQuestion(
         kind: "choice",
         prompt: "Une mesure de décompte, puis un rythme. Lequel entendez-vous ?",
         pattern,
-        options: shuffle(
-          bars.map((bar, i) => ({
-            id: String(i),
-            label: bar.cells.map(({ cell }) => t(cell.labelKey)).join(" – "),
-            pattern: bar,
-          })),
-        ),
+        options: barOptions(bars, t),
         answer,
         answerLabel: t(CELLS_BY_ID[item].labelKey),
-        // The pulse goes on under the rhythm: silences could not be told without it.
-        play: (id = answer) =>
-          playTones([
-            ...Array.from({ length: 2 * pattern.beats }, (_, i) => ({
-              frequency: i % pattern.beats === 0 ? 1600 : 1100,
-              at: i * beat,
-              duration: 0.05,
-            })),
-            ...rhythmTones(bars[Number(id)], beat).map((tone) => ({
-              ...tone,
-              at: tone.at + pattern.beats * beat,
-            })),
-          ]),
+        play: (id = answer) => playTones(countedTones(bars[Number(id)], beat)),
         autoplay: true,
         comparable: true,
       };

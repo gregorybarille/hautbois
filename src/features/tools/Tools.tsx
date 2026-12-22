@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Drum, Ear, FileText, HandMetal, ListMusic, LucideIcon, Music } from "lucide-react";
+import { ChevronRight, Drum, Ear, FileText, HandMetal, ListMusic, LucideIcon, Music, Timer } from "lucide-react";
 import { View } from "@/shared/components";
 
 type Tool = { view: View; icon: LucideIcon; key: string };
@@ -19,6 +19,7 @@ const SECTIONS: { key: string; tools: Tool[] }[] = [
       { view: "nameFlashcards", icon: FileText, key: "menu.nameFlashcards" },
       { view: "earTraining", icon: Ear, key: "menu.earTraining" },
       { view: "rhythm", icon: Drum, key: "menu.rhythm" },
+      { view: "metronome", icon: Timer, key: "menu.metronome" },
     ],
   },
 ];

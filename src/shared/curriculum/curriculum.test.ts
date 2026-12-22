@@ -2,7 +2,7 @@
 import i18n from "@/shared/i18n/config";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as synth from "@/shared/audio/synth";
-import { noteSemitone } from "@/shared/music/notes";
+import { noteSemitone, withSignature } from "@/shared/music/notes";
 import { cellBeats, slowTolerance } from "@/shared/music/rhythm";
 import { semitoneToFrequency } from "@/shared/music/theory";
 import { INSTRUMENTS } from "@/shared/instruments";
@@ -449,4 +449,78 @@ test("written intervals are offered from the smallest, never too many", () => {
   for (const skill of skills.filter((s) => /written|ear|intervals/.test(s.deck)))
     for (const item of skill.items)
       expect(buildQuestion(skill, item, flute, i18n.t, false).options.length, item).toBeLessThanOrEqual(8);
+});
+
+test("a metre heard has its bass on the first beat of each bar", () => {
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  for (const beats of [2, 3, 4, 5]) {
+    question(`temps:${beats}`).play!();
+    const chords = play.mock.lastCall![0] as number[][];
+    for (let i = 0; i < 100; i++) {
+      question(`temps:${beats}`).play!();
+      const lowest = Math.min(...(play.mock.lastCall![0] as number[][]).flat());
+      expect(lowest).toBeGreaterThan(semitoneToFrequency(-12.5));
+    }
+    const basses = chords.slice(0, -1).flatMap((chord, i) => (chord.length === 1 ? [i] : []));
+    expect(basses).toEqual(basses.map((_, bar) => bar * beats));
+    expect((chords.length - 1) % beats).toBe(0);
+    expect(basses.length).toBeGreaterThan(2);
+  }
+});
+
+test("finding a key: the first note is in the chord of each key offered, and the tune ends on its tonic", () => {
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  const right = new Set<number>();
+  for (const level of ["2C2", "2C3", "2C4"])
+    for (let i = 0; i < 100; i++) {
+      const q = question(`tonalite|${level}|sol`);
+      expect(q.options).toHaveLength(4);
+      right.add(q.options.findIndex((o) => o.id === q.answer));
+      const first = noteSemitone(q.staff!.notes[0])!;
+      const tunes = q.options.map(({ id }) => {
+        q.play!(id);
+        const sounds = (play.mock.lastCall![0] as (number | number[])[]).map((f) =>
+          [f].flat().map((x) => Math.round(12 * Math.log2(x / semitoneToFrequency(0)))),
+        );
+        expect(sounds[0]).toEqual([first]);
+        const [[tonic], chord] = sounds.slice(-2);
+        expect((((tonic - noteSemitone(id.split(" ")[0].replace(/^./, (c) => c.toUpperCase()))!) % 12) + 12) % 12, id).toBe(0);
+        const third = id.endsWith("majeur") ? 4 : 3;
+        expect(chord).toEqual([tonic, tonic + third, tonic + 7]);
+        expect(Math.min(...sounds.flat())).toBeGreaterThanOrEqual(-12);
+        return sounds.join();
+      });
+      expect(new Set(tunes).size).toBe(4);
+    }
+  expect(right.size).toBe(4);
+});
+
+test("a dictation of notes and rhythm: four rhythms, and a note for each sound", () => {
+  const played = vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  for (const level of ["2C1", "2C2", "2C3", "2C4"])
+    for (const clef of ["sol", "fa"])
+      for (let i = 0; i < 40; i++) {
+        const q = question(`rythmee|${level}|${clef}`);
+        const { options, answer } = q.rhythm!;
+        expect(new Set(options.map((o) => o.pattern!.onsets.map((x) => x.toFixed(2)).join())).size).toBe(4);
+        for (const { pattern } of options) {
+          expect(pattern!.onsets.length).toBeGreaterThanOrEqual(4);
+          expect(pattern!.onsets.length).toBeLessThanOrEqual(7);
+        }
+        const right = options.find((o) => o.id === answer)!.pattern!;
+        expect(q.pattern).toBe(right);
+        expect(q.sequence!.expected).toHaveLength(right.onsets.length);
+        expect(q.solution!.notes).toHaveLength(right.onsets.length);
+        q.play!();
+        const tones = played.mock.lastCall![0].slice(2 * right.beats);
+        const beat = played.mock.lastCall![0][1].at;
+        const slow = options.some((o) => o.pattern!.cells.some(({ cell }) => slowTolerance(cell.id)));
+        if (slow) expect(beat).toBeCloseTo(60 / 45);
+        expect(tones.map((tone) => (tone.at / beat - right.beats).toFixed(2))).toEqual(
+          right.onsets.map((x) => x.toFixed(2)),
+        );
+        expect(tones.map((tone) => tone.frequency)).toEqual(
+          q.solution!.notes.map((n) => semitoneToFrequency(noteSemitone(withSignature(n, q.solution!.signature!))!)),
+        );
+      }
 });
