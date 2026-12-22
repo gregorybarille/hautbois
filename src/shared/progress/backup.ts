@@ -1,3 +1,5 @@
+import { unsavedPlacement } from "@/shared/curriculum/placement";
+
 // Everything the app keeps on this device, as a file to restore elsewhere.
 // Other sites can share this storage: only the app's own keys are touched.
 const APP = "musicaa";
@@ -10,7 +12,10 @@ const ownKeys = () => Object.keys(window.localStorage).filter(isOwnKey);
 export const exportBackup = (): string =>
   JSON.stringify({
     app: APP,
-    data: Object.fromEntries(ownKeys().map((key) => [key, window.localStorage.getItem(key)])),
+    data: {
+      ...Object.fromEntries(ownKeys().map((key) => [key, window.localStorage.getItem(key)])),
+      ...unsavedPlacement(),
+    },
   });
 
 // The saved values of a backup file, or null if it is not one.

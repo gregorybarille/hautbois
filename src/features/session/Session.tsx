@@ -111,7 +111,9 @@ export const Session = ({
   useEffect(() => {
     if (rhythm) heading.current?.focus();
   }, [rhythm]);
+  // A button may replace the one just tapped: a second tap must not press it.
   const shownAt = useRef(0);
+  const isDoubleTap = () => performance.now() - shownAt.current <= DOUBLE_TAP_MS;
   useEffect(() => {
     shownAt.current = performance.now();
     heading.current?.focus();
@@ -442,7 +444,7 @@ export const Session = ({
 
       <footer className="mx-auto w-full max-w-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {teaching ? (
-          <Button size="lg" className="h-13 w-full text-base" onClick={next}>
+          <Button size="lg" className="h-13 w-full text-base" onClick={() => !isDoubleTap() && next()}>
             {t("session.understood")}
           </Button>
         ) : question.kind !== "reveal" ? (
@@ -457,9 +459,8 @@ export const Session = ({
                 <Button
                   variant="outline"
                   className="h-11 text-base"
-                  // It takes the place of "next", which may be tapped twice.
                   onClick={() => {
-                    if (performance.now() - shownAt.current > DOUBLE_TAP_MS) grade(SKIPPED, false);
+                    if (!isDoubleTap()) grade(SKIPPED, false);
                   }}
                 >
                   {t("placement.dontKnow")}
@@ -468,7 +469,15 @@ export const Session = ({
             }
           />
         ) : !revealed ? (
-          <Button size="lg" className="h-13 w-full text-base" onClick={() => setRevealed(true)}>
+          <Button
+            size="lg"
+            className="h-13 w-full text-base"
+            onClick={() => {
+              if (isDoubleTap()) return;
+              shownAt.current = performance.now();
+              setRevealed(true);
+            }}
+          >
             <Eye className="size-5" />
             {t("review.reveal")}
           </Button>
@@ -478,6 +487,7 @@ export const Session = ({
               variant="outline"
               className="h-13 border-red-500/40 text-base text-red-600 dark:text-red-400"
               onClick={() => {
+                if (isDoubleTap()) return;
                 grade("", false);
                 next();
               }}
@@ -488,6 +498,7 @@ export const Session = ({
             <Button
               className="h-13 bg-green-700 text-base text-white hover:bg-green-800"
               onClick={() => {
+                if (isDoubleTap()) return;
                 grade(step.item, true);
                 next();
               }}
