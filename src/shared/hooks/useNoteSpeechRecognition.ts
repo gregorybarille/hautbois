@@ -173,11 +173,15 @@ export const useNoteSpeechRecognition = (
     } else {
       setError("");
       errorRef.current = "";
+      listeningRef.current = true;
+      setListening(true);
       try {
         recognition.start();
-        listeningRef.current = true;
-        setListening(true);
       } catch (e) {
+        // Still stopping: onend starts it again.
+        if (e instanceof DOMException && e.name === "InvalidStateError") return;
+        listeningRef.current = false;
+        setListening(false);
         console.error("Erreur au démarrage de la reconnaissance:", e);
         setError("Impossible de démarrer la reconnaissance vocale");
       }

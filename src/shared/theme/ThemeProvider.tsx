@@ -39,17 +39,18 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
     root.style.colorScheme = theme;
+  }, [theme]);
+
+  // Saved only when chosen: until then, the app follows the device.
+  const toggleTheme = useCallback(() => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
     try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
+      window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // ignore
     }
   }, [theme]);
-
-  const toggleTheme = useCallback(
-    () => setTheme((prev) => (prev === "dark" ? "light" : "dark")),
-    [],
-  );
 
   const value = useMemo(
     () => ({ theme, toggleTheme }),

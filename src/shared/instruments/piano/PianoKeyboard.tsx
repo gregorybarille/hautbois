@@ -3,7 +3,6 @@ import { PRESSED_COLOR } from "../chartTheme";
 interface PianoKeyboardProps {
   // Semitone to highlight, relative to the leftmost Do (0-35 over 3 octaves)
   highlightSemitone: number | null;
-  className?: string;
   darkMode?: boolean;
 }
 
@@ -32,7 +31,6 @@ const OCTAVE_LABELS = ["Do grave", "Do", "Do aigu"];
 
 export const PianoKeyboard = ({
   highlightSemitone,
-  className = "",
   darkMode = false,
 }: PianoKeyboardProps) => {
   const whiteFill = darkMode ? "#e2e8f0" : "#f8fafc"; // slate-200 / slate-50
@@ -91,7 +89,8 @@ export const PianoKeyboard = ({
   return (
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className={className}
+      role="img"
+      aria-label="Schéma du doigté"
       style={{ width: "100%", maxWidth: WIDTH, height: "auto" }}
     >
       {whiteKeys}

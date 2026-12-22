@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import i18n from "@/shared/i18n/config";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as synth from "@/shared/audio/synth";
 import { noteSemitone } from "@/shared/music/notes";
 import { cellBeats, slowTolerance } from "@/shared/music/rhythm";
@@ -12,6 +12,7 @@ import { buildQuestion } from "./question";
 import { planDay, planSteps, progressOf } from "./session";
 
 beforeEach(() => localStorage.clear());
+afterEach(() => void vi.restoreAllMocks());
 
 const flute = INSTRUMENTS.flute;
 const skills = skillsFor(flute);
@@ -178,8 +179,7 @@ test("cadences have the root of their last chords in the bass", () => {
       .map((chord) => Math.round(12 * Math.log2(Math.min(...chord) / root) + 24) % 12);
   };
   expect(lastBasses("cadence:parfaite")).toEqual([7, 0]);
-  expect(lastBasses("cadence:demi")).toEqual([0, 7]);
-  vi.restoreAllMocks();
+  expect(lastBasses("cadence:demi")).toEqual([5, 7]);
 });
 
 test("the melody played cannot be guessed from its shape", () => {
@@ -263,7 +263,6 @@ test("the new cadences end on the right chords", () => {
   };
   expect(lastBasses("cadence:plagale")).toEqual([5, 0]);
   expect(lastBasses("cadence:rompue")).toEqual([7, 9]);
-  vi.restoreAllMocks();
 });
 
 test("a term is asked among others of its topic", () => {
@@ -335,12 +334,119 @@ test("a rhythm dictation offers four rhythms already met, all heard differently"
           return onsets.map((o) => o.toFixed(2)).join();
         });
         expect(new Set(heard).size, item).toBe(4);
-        const right = q.options.find((o) => o.id === q.answer)!;
-        expect(right.pattern!.cells.map(({ cell }) => cell.id)).toContain(item);
+        const taught = buildQuestion(skill, item, flute, i18n.t, true, true);
+        expect(taught.options.find((o) => o.id === taught.answer)!.pattern).toBe(taught.pattern);
+        expect(taught.pattern!.cells.map(({ cell }) => cell.id)).toContain(item);
         q.play!();
         const asked = played.mock.lastCall![0];
         q.play!(q.answer);
         expect(asked).toEqual(played.mock.lastCall![0]);
       }
   });
+});
+
+test("a rhythm dictation cannot be answered by looking", () => {
+  vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  for (const level of LEVEL_IDS) {
+    const skill = skills.find((s) => s.id === `${level}-rhythm-dictation`)!;
+    const wins = { newest: 0, shortest: 0 };
+    const total = 1500;
+    for (let n = 0; n < total; n++) {
+      const q = buildQuestion(skill, skill.items[n % skill.items.length], flute, i18n.t);
+      const cells = (o: (typeof q.options)[number]) => o.pattern!.cells.map(({ cell }) => cell.id);
+      const newest = q.options.find((o) => cells(o).some((id) => skill.items.includes(id)))!;
+      const shortest = [...q.options].sort((a, b) => cells(a).length - cells(b).length)[0];
+      wins.newest += Number(newest.id === q.answer);
+      wins.shortest += Number(shortest.id === q.answer);
+    }
+    expect(wins.newest / total, level).toBeLessThan(0.32); // 0.25 by chance
+    expect(wins.shortest / total, level).toBeLessThan(0.32);
+  }
+});
+
+test.each([
+  ["srs2-ear", "quinte", ["seconde", "tierce", "octave"]],
+  ["srs2-ear", "accord:7", ["accord:M", "accord:dim"]],
+  ["srs2-ear", "cadence:plagale", ["cadence:parfaite", "cadence:demi"]],
+  ["srs2-intervals", "6", ["5", "7", "8"]],
+  ["srs2-written", "7", ["2", "3", "8"]],
+])("%s: once met, %s is also a wrong answer of older cards", (deck, met, older) => {
+  const offered = (item: string) =>
+    Array.from({ length: 60 }, () => {
+      const skill = skills.find((s) => s.deck === deck && s.items.includes(item))!;
+      return buildQuestion(skill, item, flute, i18n.t).options.map((o) => o.id);
+    }).flat();
+  const unseen = older.filter((item) => offered(item).includes(met));
+  expect(unseen).toEqual([]);
+  saveDeck(deck, studied([met], 1));
+  for (const item of older) expect(offered(item), item).toContain(met);
+});
+
+test("the chord of the tonic is chosen among chords on the same note", () => {
+  const cards = skills.flatMap((s) => s.items).filter((item) => item.startsWith("accord|"));
+  expect(cards.length).toBeGreaterThan(5);
+  for (const card of cards) {
+    const { options, answerLabel } = question(card);
+    expect(options, card).toHaveLength(4);
+    expect(new Set(options.map((o) => o.label.split(" – ")[0])).size, card).toBe(1);
+    expect(options.map((o) => o.label)).toContain(answerLabel);
+  }
+  expect(question("accord|Fa majeur").options.map((o) => o.label).sort()).toEqual(
+    ["Fa – La – Do", "Fa – La – Do#", "Fa – La♭ – Do", "Fa – La♭ – Do♭"].sort(),
+  );
+  expect(question("accord|ré mineur").answerLabel).toBe("Ré – Fa – La");
+});
+
+test.each([["4J", "4A"], ["5J", "5d"], ["accM", "accm"], ["accm", "accd"]])(
+  "written %s and %s have an accidental as often",
+  (a, b) => {
+    const altered = (id: string) =>
+      Array.from({ length: 1500 }, () => question(id).staff!.notes.join()).filter((notes) =>
+        /[#♭]/.test(notes),
+      ).length / 1500;
+    expect(Math.abs(altered(a) - altered(b))).toBeLessThan(0.08);
+  },
+);
+
+test("cadences only differ by their two last chords", () => {
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  const openings = (item: string) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 100; i++) {
+      question(item).play!();
+      const chords = play.mock.lastCall![0] as number[][];
+      seen.add(chords.slice(0, -2).map((c) => c.map((f) => (f / chords[0][0]).toFixed(2))).join("|"));
+    }
+    return [...seen].sort();
+  };
+  const [first, ...others] = ["parfaite", "demi", "plagale", "rompue"].map((c) => openings(`cadence:${c}`));
+  expect(first.length).toBeGreaterThan(1);
+  for (const other of others) expect(other).toEqual(first);
+});
+
+test("what is played in a session is never an octave from what is written", () => {
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  const guitar = INSTRUMENTS.guitar;
+  const reading = skillsFor(guitar).find((s) => s.id === "1C1-sol")!;
+  buildQuestion(reading, "Do", guitar, i18n.t).play!();
+  expect(play.mock.lastCall![0]).toEqual([semitoneToFrequency(0)]);
+});
+
+test("the place of the right answer says nothing, for the chord of the tonic", () => {
+  const places = Array.from({ length: 200 }, () => {
+    const { options, answer } = question("accord|Fa majeur");
+    return options.findIndex((o) => o.id === answer);
+  });
+  expect(new Set(places).size).toBe(4);
+});
+
+test("written intervals are offered from the smallest, never too many", () => {
+  const labels = (item: string) => question(item, false).options.map((o) => o.label);
+  expect(labels("2m")).toEqual([
+    "Seconde mineure", "Seconde majeure", "Tierce mineure", "Tierce majeure", "Quinte",
+  ]);
+  for (const skill of skills) saveDeck(skill.deck, studied(skill.items, 1));
+  for (const skill of skills.filter((s) => /written|ear|intervals/.test(s.deck)))
+    for (const item of skill.items)
+      expect(buildQuestion(skill, item, flute, i18n.t, false).options.length, item).toBeLessThanOrEqual(8);
 });

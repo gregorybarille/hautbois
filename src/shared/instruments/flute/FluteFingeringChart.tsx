@@ -5,7 +5,6 @@ import { KeyLegend } from "../KeyLegend";
 
 interface FluteFingeringChartProps {
   keys?: Partial<FluteKeys>;
-  className?: string;
   height?: number;
   darkMode?: boolean;
 }
@@ -98,7 +97,6 @@ const Label = ({ label, theme }: { label: KeyLabel; theme: ChartTheme }) => (
 
 export const FluteFingeringChart = ({
   keys = {},
-  className = "",
   height = 600,
   darkMode = false,
 }: FluteFingeringChartProps) => {
@@ -111,7 +109,8 @@ export const FluteFingeringChart = ({
   return (
     <svg
       viewBox="0 0 200 700"
-      className={className}
+      role="img"
+      aria-label="Schéma du doigté"
       style={{ height: height, width: "auto", maxHeight: "100%" }}
     >
       <defs>

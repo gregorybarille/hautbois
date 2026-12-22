@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,8 +56,11 @@ export const EarTraining = () => {
   // Log history in rounds of 10 answered questions.
   const round = useRound("ear");
 
+  const replay = useRef<HTMLButtonElement>(null);
+
   const nextQuestion = (ids: string[] = activeIds) => {
     const q = makeQuestion(ids);
+    if (answer) replay.current?.focus(); // the "next" button goes away
     setQuestion(q);
     setAnswer(null);
     playQuestion(q);
@@ -112,6 +115,7 @@ export const EarTraining = () => {
       {/* Replay */}
       <div className="flex justify-center">
         <Button
+          ref={replay}
           size="lg"
           onClick={() => playQuestion(question)}
           disabled={!audioOk}

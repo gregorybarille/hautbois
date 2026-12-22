@@ -26,6 +26,18 @@ const INTERVALS = [
   21 * DAY, // box 5
 ];
 
+// Whole days run from 4 in the morning, so practising a bit earlier than the day
+// before does not put the review off, nor late at night bring it at once.
+const DAY_START = 4;
+function dueAfter(interval: number, now: number): number {
+  if (interval < DAY) return now + interval;
+  const due = new Date(now);
+  due.setHours(due.getHours() - DAY_START);
+  due.setHours(DAY_START, 0, 0, 0);
+  due.setDate(due.getDate() + interval / DAY);
+  return due.getTime();
+}
+
 const FAIL_INTERVAL = 5 * MINUTE;
 
 export function loadDeck(key: string): Deck {
@@ -90,7 +102,7 @@ export function review(key: string, id: string, correct: boolean): Deck {
     const box = Math.min(card.box + 1, MAX_BOX);
     next = {
       box,
-      due: now + INTERVALS[Math.min(box, INTERVALS.length) - 1],
+      due: dueAfter(INTERVALS[Math.min(box, INTERVALS.length) - 1], now),
       reps: card.reps + 1,
       lapses: card.lapses,
     };

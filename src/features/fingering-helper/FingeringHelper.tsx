@@ -22,6 +22,13 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
     [NOTES],
   );
 
+  // On the staff: also an altered note without its natural, which could not be
+  // reached otherwise (the trumpet's lowest).
+  const staffNotes = useMemo(
+    () => NOTES.filter((n) => naturalNotes.includes(n) || !NOTES.includes(n.replace(/[♭#]/, ""))),
+    [NOTES, naturalNotes],
+  );
+
   // Initialize with the instrument's first available natural note
   const [selectedNote, setSelectedNote] = useState(
     () => naturalNotes[0] ?? NOTES[0],
@@ -47,7 +54,6 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
   }, [NOTES, currentBaseNote]);
 
   const handleScoreClick = (note: string) => {
-    // When clicking score (natural note), reset to natural
     setSelectedNote(note);
   };
 
@@ -70,8 +76,8 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
   const partition = (
     <section className="flex min-w-0 flex-1 flex-col pt-2">
       <MusicScore
-        notes={naturalNotes}
-        activeNote={currentBaseNote}
+        notes={staffNotes}
+        activeNote={staffNotes.find((n) => n.replace(/[♭#]/, "") === currentBaseNote)}
         onNoteClick={handleScoreClick}
         darkMode={darkMode}
       >
@@ -83,6 +89,7 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
             type="button"
             variant={isFlat ? "default" : "outline"}
             disabled={!variations.flat}
+            aria-pressed={isFlat}
             onClick={toggleFlat}
             className="size-11 rounded-full font-serif text-2xl"
           >
@@ -92,6 +99,7 @@ export const FingeringHelper = ({ instrument }: FingeringHelperProps) => {
             type="button"
             variant={isSharp ? "default" : "outline"}
             disabled={!variations.sharp}
+            aria-pressed={isSharp}
             onClick={toggleSharp}
             className="size-11 rounded-full font-serif text-2xl"
           >

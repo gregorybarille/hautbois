@@ -41,8 +41,15 @@ interface NoteResult {
   note: string; // base name (Do..Si), used for grading
   pitch: string; // register-applied name (e.g. "Do Grave"), used for display, audio and SRS
   status: "pending" | "correct" | "incorrect";
-  userAnswer?: string;
 }
+
+// 10 notes, les moins maîtrisées d'abord
+const drawNotes = (register: Register): NoteResult[] =>
+  selectPractice(
+    DECK.notes,
+    NATURAL_NOTES.map((note) => withRegister(note, register)),
+    10,
+  ).map((pitch) => ({ note: parseNote(pitch)!.base, pitch, status: "pending" }));
 
 interface ScoreFlashcardsProps {
   instrument: InstrumentConfig;
@@ -52,39 +59,22 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const audioOk = isAudioSupported();
-  const [generatedNotes, setGeneratedNotes] = useState<NoteResult[]>([]);
+  const [register, setRegister] = useState<Register>("middle");
+  const [generatedNotes, setGeneratedNotes] = useState(() => drawNotes(register));
   const [currentNoteIndex, setCurrentNoteIndex] = useState(0);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
-  const [register, setRegister] = useState<Register>("middle");
   const { add: addToRound, flush: flushRound } = useRound("score");
 
-  // Générer 10 notes en privilégiant les notes les moins maîtrisées
-  const generateNotes = useCallback(
-    (reg: Register = register) => {
-      const pitches = NATURAL_NOTES.map((note) => withRegister(note, reg));
-      setGeneratedNotes(
-        selectPractice(DECK.notes, pitches, 10).map((pitch) => ({
-          note: parseNote(pitch)!.base,
-          pitch,
-          status: "pending",
-        })),
-      );
-      setCurrentNoteIndex(0);
-      setScore({ correct: 0, incorrect: 0 });
-    },
-    [register],
-  );
+  const generateNotes = (reg: Register = register) => {
+    setGeneratedNotes(drawNotes(reg));
+    setCurrentNoteIndex(0);
+    setScore({ correct: 0, incorrect: 0 });
+  };
 
   const handleRegisterChange = (value: Register) => {
     setRegister(value);
     generateNotes(value);
   };
-
-  // Initialiser les notes au montage
-  useEffect(() => {
-    generateNotes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const playCurrent = () => {
     const current = generatedNotes[currentNoteIndex];
@@ -106,7 +96,6 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
       newNotes[currentNoteIndex] = {
         ...newNotes[currentNoteIndex],
         status: isCorrect ? "correct" : "incorrect",
-        userAnswer: selectedNote,
       };
       setGeneratedNotes(newNotes);
 
@@ -136,6 +125,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
     ? (currentNoteIndex / generatedNotes.length) * 100
     : 0;
   const isComplete = currentNoteIndex >= generatedNotes.length;
+  const previous = generatedNotes[currentNoteIndex - 1];
 
   // End of round: log it and release the microphone, whose button is gone.
   useEffect(() => {
@@ -213,7 +203,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
       </div>
 
       {/* Partition musicale */}
-      <div className="overflow-hidden rounded-2xl border-2 border-blue-500 bg-slate-50 p-4 dark:bg-slate-900">
+      <div className="shrink-0 overflow-hidden rounded-2xl border-2 border-blue-500 bg-slate-50 p-4 dark:bg-slate-900">
         <MusicScore
           notes={generatedNotes.map((n) => n.pitch)}
           noteSpacing={70}
@@ -226,6 +216,13 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
           }}
         />
       </div>
+
+      <p role="status" className="min-h-6 text-center font-medium">
+        {previous &&
+          (previous.status === "correct"
+            ? `Correct : ${previous.note}`
+            : `Raté : c'était ${previous.note}`)}
+      </p>
 
       {/* Sélection de notes */}
       {!isComplete ? (
@@ -321,7 +318,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
             </p>
           </div>
 
-          <Button size="lg" onClick={() => generateNotes()}>
+          <Button size="lg" autoFocus onClick={() => generateNotes()}>
             <RefreshCw className="size-6" />
             Nouvelle série
           </Button>

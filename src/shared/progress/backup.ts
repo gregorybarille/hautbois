@@ -1,7 +1,9 @@
 // Everything the app keeps on this device, as a file to restore elsewhere.
 // Other sites can share this storage: only the app's own keys are touched.
 const APP = "musicaa";
-const isOwnKey = (key: string) => /^(hautbois-|srs2-)/.test(key);
+// Not in the first copies: kept when a copy has none.
+const DRILL_KEYS = ["ear-enabled-intervals", "rhythm-enabled-cells"];
+const isOwnKey = (key: string) => /^(hautbois-|srs2-)/.test(key) || DRILL_KEYS.includes(key);
 
 const ownKeys = () => Object.keys(window.localStorage).filter(isOwnKey);
 
@@ -34,7 +36,8 @@ export function restoreBackup(data: Record<string, string>): boolean {
     ownKeys().map((key) => [key, window.localStorage.getItem(key)!]),
   );
   try {
-    replaceWith(data);
+    const drills = Object.entries(before).filter(([key]) => DRILL_KEYS.includes(key));
+    replaceWith({ ...Object.fromEntries(drills), ...data });
     return true;
   } catch {
     replaceWith(before);
