@@ -281,6 +281,7 @@
     "title": "Test de niveau",
     "intro": "Environ 15 minutes pour estimer votre année dans chaque matière. Vous pouvez vous arrêter : chaque matière terminée est enregistrée.",
     "noAudio": "Votre navigateur ne supporte pas la synthèse audio : les matières qui demandent d'écouter ne peuvent pas être testées.",
+    "notSaved": "Votre navigateur n'a pas pu enregistrer ces résultats : {{subjects}}. Ils seront perdus à la fermeture de la page.",
     "start": "Commencer le test",
     "resume": "Reprendre le test",
     "again": "Refaire tout le test",

@@ -31,7 +31,20 @@ const isResult = (value: unknown): value is FamilyResult => {
 const slot = (family: FamilyId, instrument: string) =>
   family === "instrument" ? `instrument:${instrument}` : family;
 
-function loadAll(): Record<string, unknown> {
+// The changes the browser refused to save (storage full or blocked), kept until
+// the page closes. Only those: another tab may have saved the rest since.
+let unsaved: Record<string, unknown> = {};
+
+export const unsavedFamilies = (instrument: string) =>
+  FAMILY_IDS.filter((family) => unsaved[slot(family, instrument)]);
+
+// For the backup file, which reads the storage.
+export const unsavedPlacement = (): Record<string, string> =>
+  Object.keys(unsaved).length > 0 ? { [KEY]: JSON.stringify(loadAll()) } : {};
+
+const loadAll = () => ({ ...loadStored(), ...unsaved });
+
+function loadStored(): Record<string, unknown> {
   try {
     const data: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "{}");
     return data && typeof data === "object" ? (data as Record<string, unknown>) : {};
@@ -55,13 +68,14 @@ function saveResult(
   result: FamilyResult,
   forget: FamilyId[],
 ) {
-  const results = loadAll();
-  for (const old of forget) delete results[slot(old, instrument)];
-  results[slot(family, instrument)] = result;
+  // An undefined one is left out of the JSON.
+  for (const old of forget) unsaved[slot(old, instrument)] = undefined;
+  unsaved[slot(family, instrument)] = result;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(results));
+    window.localStorage.setItem(KEY, JSON.stringify(loadAll()));
+    unsaved = {};
   } catch {
-    // ignore quota / private mode
+    // Kept in `unsaved`, with a warning on the results.
   }
 }
 

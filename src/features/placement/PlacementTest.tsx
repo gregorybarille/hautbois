@@ -18,6 +18,7 @@ import {
   loadPlacement,
   overallYear,
   testableFamilies,
+  unsavedFamilies,
   weaknesses,
 } from "@/shared/curriculum/placement";
 import { InstrumentConfig } from "@/shared/instruments";
@@ -43,6 +44,7 @@ export const PlacementTest = ({
   const results = loadPlacement(instrument.id);
   const possible = testableFamilies(skills, isAudioSupported());
   const left = possible.filter((family) => !results[family]);
+  const unsaved = unsavedFamilies(instrument.id);
   const started = Object.keys(results).length > 0;
   const overall = overallYear(results);
   const estimated = overall === null ? undefined : LEVEL_IDS[Math.min(overall, LEVEL_IDS.length - 1)];
@@ -60,6 +62,16 @@ export const PlacementTest = ({
       {possible.length < FAMILY_IDS.length && (
         <Alert>
           <AlertDescription className="text-current">{t("placement.noAudio")}</AlertDescription>
+        </Alert>
+      )}
+
+      {unsaved.length > 0 && (
+        <Alert>
+          <AlertDescription className="text-current">
+            {t("placement.notSaved", {
+              subjects: unsaved.map((family) => t(`families.${family}`)).join(", "),
+            })}
+          </AlertDescription>
         </Alert>
       )}
 

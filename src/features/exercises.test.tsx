@@ -90,6 +90,11 @@ const button = (label: string) =>
   )!;
 const click = (el: Element) =>
   act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+// The session ignores double taps: each look at the clock is a second later.
+const tapSlowly = () => {
+  let clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => (clock += 1000));
+};
 const noop = () => {};
 const sessionProps = {
   instrument: INSTRUMENTS.flute,
@@ -321,6 +326,7 @@ test.each([
   ["trumpet", -2],
   ["horn", -7],
 ] as const)("%s: written notes play at sounding pitch", (id, shift) => {
+  tapSlowly();
   vi.stubGlobal("AudioContext", class {});
   const note = vi.spyOn(synth, "playFrequency").mockImplementation(() => {});
   const sequence = vi.spyOn(synth, "playSequence").mockReturnValue();
@@ -427,6 +433,7 @@ test("session: leaving half-way logs the answers once", () => {
 });
 
 test("session: a new card is shown with its answer, then asked", () => {
+  tapSlowly();
   show(<Session {...sessionProps} skillId="1C1-tonique" />);
   expect(host.textContent).toContain("Do majeur");
   click(button("J'ai compris"));
@@ -1131,9 +1138,8 @@ test("level test: skipping any kind of question shows its answer", () => {
   vi.spyOn(synth, "playTones").mockImplementation(() => {});
   const built = vi.spyOn(questions, "buildQuestion");
   const kinds = new Set<string>();
-  let clock = 0;
-  vi.spyOn(performance, "now").mockImplementation(() => (clock += 1000));
-  for (let i = 0; i < 60 && kinds.size < 6; i++) {
+  tapSlowly();
+  for (let i = 0; i < 1000 && kinds.size < 6; i++) {
     localStorage.clear();
     act(() => root.unmount());
     root = createRoot(host);
@@ -1155,8 +1161,7 @@ test("level test: skipping the notes shows the chosen rhythm once", () => {
   vi.stubGlobal("AudioContext", fakeAudio());
   vi.spyOn(synth, "playSequence").mockImplementation(() => {});
   vi.spyOn(synth, "playTones").mockImplementation(() => {});
-  let clock = 0;
-  vi.spyOn(performance, "now").mockImplementation(() => (clock += 1000));
+  tapSlowly();
   const built = vi.spyOn(questions, "buildQuestion");
   for (let i = 0; i < 300; i++) {
     localStorage.clear();
@@ -1217,4 +1222,79 @@ test("level test: offered at the first launch", () => {
   expect(window.location.hash).toBe("#placement");
   expect(button("Commencer le test")).toBeDefined();
   window.location.hash = "";
+});
+
+test("a second tap on the reveal button does not grade the card", () => {
+  const now = vi.spyOn(performance, "now").mockReturnValue(0);
+  show(<Session {...sessionProps} test="instrument" />);
+  const title = () => host.querySelector("main")!.textContent;
+  now.mockReturnValue(1000);
+  click(button("Révéler"));
+  const card = title();
+  click(button("Su"));
+  click(button("Pas su"));
+  expect(button("Su")).toBeDefined();
+  expect(title()).toBe(card);
+  now.mockReturnValue(2000);
+  click(button("Su"));
+  // The next card: its answer is not revealed by that tap's double either.
+  click(button("Révéler"));
+  expect(button("Révéler")).toBeDefined();
+  now.mockReturnValue(3000);
+  click(button("Révéler"));
+  expect(button("Su")).toBeDefined();
+});
+
+test("level test: results the browser cannot save are shown, with a warning", () => {
+  localStorage.setItem("hautbois-level", '"1C1"');
+  tapSlowly();
+  const refused = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  window.location.hash = "session/test-vocabulary";
+  show(<App />);
+  for (let i = 0; button("Je ne sais pas") && i < 20; i++) {
+    click(button("Je ne sais pas"));
+    click(button("Suivant"));
+  }
+  click(button("Voir les résultats"));
+  act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+  expect(button("Refaire : Vocabulaire")).toBeDefined();
+  expect(host.textContent).toContain("n'a pas pu enregistrer ces résultats : Vocabulaire.");
+  expect(JSON.parse(exportBackup()).data["hautbois-placement"]).toContain("vocabulary");
+  // Saved with the next result, once there is room.
+  refused.mockRestore();
+  // Another tab saved something meanwhile.
+  const other = { reading: { year: 5, missed: [] } };
+  localStorage.setItem("hautbois-placement", JSON.stringify(other));
+  window.location.hash = "session/test-keys";
+  act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+  for (let i = 0; button("Je ne sais pas") && i < 20; i++) {
+    click(button("Je ne sais pas"));
+    click(button("Suivant"));
+  }
+  click(button("Voir les résultats"));
+  act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+  expect(host.textContent).not.toContain("n'a pas pu enregistrer");
+  expect(Object.keys(JSON.parse(localStorage.getItem("hautbois-placement")!)).sort()).toEqual(["keys", "reading", "vocabulary"]);
+  window.location.hash = "";
+});
+
+test("progress bars tell their value to screen readers", () => {
+  show(<Session {...sessionProps} test="vocabulary" />);
+  const bar = host.querySelector("[role=progressbar]")!;
+  expect(bar.getAttribute("aria-valuenow")).toBe("0");
+  expect(bar.getAttribute("aria-valuetext")).toBe("0%");
+});
+
+test("a second tap on 'understood' does not skip the next new card", () => {
+  const now = vi.spyOn(performance, "now").mockReturnValue(0);
+  show(<Session {...sessionProps} skillId="1C1-sol" />);
+  now.mockReturnValue(1000);
+  const counter = () => host.querySelector("header")!.textContent;
+  click(button("J'ai compris"));
+  const second = counter();
+  expect(button("J'ai compris")).toBeDefined();
+  click(button("J'ai compris"));
+  expect(counter()).toBe(second);
 });
