@@ -41,13 +41,16 @@ export const MusicScore = ({
     }
   }, [activeNote, notes]);
 
-  const STAFF_Y_START = 50; // Moved down slightly to fit high notes
+  // Top staff line; pushed down when notes climb past Si Aigu (step -3) so
+  // their ledger lines stay inside the box.
+  const topStep = Math.min(-3, ...notes.map((n) => noteStep(n) ?? 0));
+  const STAFF_Y_START = 35 - topStep * 5;
   const LINE_SPACING = 10; // Space between lines
   const STEP_HEIGHT = LINE_SPACING / 2; // 5px per note step
   const START_OFFSET = 60; // Space for Clef
 
   const width = START_OFFSET + notes.length * noteSpacing + 40;
-  const height = 160;
+  const height = STAFF_Y_START + 110;
 
   // Colors based on mode
   const staffColor = darkMode ? "#64748b" : "#334155"; // slate-500 / slate-700

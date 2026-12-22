@@ -38,6 +38,12 @@ const FINGER_KEYS: {
   { key: "r3", cx: 100, cy: 485, label: { x: 120, y: 488, size: 9, text: "R3", bold: true } },
 ];
 
+// Trill keys (small touches between the right-hand finger keys)
+const TRILL_KEYS: { key: keyof FluteKeys; cy: number; label: KeyLabel }[] = [
+  { key: "trillD", cy: 410, label: { x: 120, y: 413, size: 8, text: "Tr. Ré" } },
+  { key: "trillDSharp", cy: 460, label: { x: 120, y: 463, size: 8, text: "Tr. Ré#" } },
+];
+
 // Thumb keys (back of the tube, drawn on the left)
 const THUMB_KEYS: {
   key: keyof FluteKeys;
@@ -216,6 +222,21 @@ export const FluteFingeringChart = ({
             cx={cx}
             cy={cy}
             r={11}
+            fill={keyFill(keys[key], theme)}
+            stroke={theme.keyBorder}
+            strokeWidth="1"
+          />
+          <Label label={label} theme={theme} />
+        </g>
+      ))}
+
+      {TRILL_KEYS.map(({ key, cy, label }) => (
+        <g key={key}>
+          <ellipse
+            cx={100}
+            cy={cy}
+            rx={7}
+            ry={4.5}
             fill={keyFill(keys[key], theme)}
             stroke={theme.keyBorder}
             strokeWidth="1"

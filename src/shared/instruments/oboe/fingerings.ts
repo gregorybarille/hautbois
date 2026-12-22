@@ -10,7 +10,7 @@ export interface OboeKeys {
   l3: boolean; // Ring
   gSharp: boolean; // Ab (Pinky)
   leftEb: boolean; // Side
-  leftF: boolean; // Side
+  fKey: boolean; // Right ring finger, between R2 and R3
   lowB: boolean; // Pinky
   lowBb: boolean; // Pinky
 
@@ -33,7 +33,7 @@ export const DEFAULT_KEYS: OboeKeys = {
   l3: false,
   gSharp: false,
   leftEb: false,
-  leftF: false,
+  fKey: false,
   lowB: false,
   lowBb: false,
   r1: false,
@@ -45,103 +45,78 @@ export const DEFAULT_KEYS: OboeKeys = {
   rightEb: false,
 };
 
-// Basic fingering chart
+const L123 = { l1: "closed", l2: true, l3: true } as const;
+const HALF23 = { l1: "half", l2: true, l3: true } as const;
+const R123 = { r1: true, r2: true, r3: true };
+
+// Conservatoire system, Si♭ grave (B♭3) to Sol suraigu (G6): the basic
+// fingerings of the Woodwind Fingering Guide (wfg.woodwind.org). Its basic
+// chart stops at Fa suraigu; Fa# and Sol suraigu are its first-listed ones.
 export const OBOE_FINGERINGS: Record<string, Partial<OboeKeys>> = {
-  // Low Register
-  "Si♭ Grave": {
-    l1: "closed",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: true,
-    r3: true,
-    lowBb: true,
-    lowB: true,
-    c: true,
-  },
-  "Si Grave": {
-    l1: "closed",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: true,
-    r3: true,
-    lowB: true,
-    c: true,
-  },
-  Do: {
-    l1: "closed",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: true,
-    r3: true,
-    c: true,
-  },
-  "Do#": {
-    l1: "closed",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: true,
-    r3: true,
-    cSharp: true,
-    c: true,
-  }, // C# needs C usually pressed on some oboes or linked mechanism? Simplified here.
-  Ré: { l1: "closed", l2: true, l3: true, r1: true, r2: true, r3: true },
-  "Mi♭": {
-    l1: "closed",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: true,
-    r3: true,
-    rightEb: true,
-  },
-  Mi: { l1: "closed", l2: true, l3: true, r1: true, r2: true },
-  Fa: {
-    l1: "closed",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: false,
-    r3: true,
-    rightEb: true,
-  }, // Forked F
-  "Fa#": { l1: "closed", l2: true, l3: true, r2: true },
-  Sol: { l1: "closed", l2: true, l3: true },
-  "Sol#": { l1: "closed", l2: true, l3: true, gSharp: true },
+  // Low B♭ also closes the B pad
+  "Si♭ Grave": { ...L123, ...R123, lowBb: true, lowB: true, c: true },
+  "Si Grave": { ...L123, ...R123, lowB: true, c: true },
+  Do: { ...L123, ...R123, c: true },
+  "Do#": { ...L123, ...R123, cSharp: true },
+  Ré: { ...L123, ...R123 },
+  "Mi♭": { ...L123, ...R123, rightEb: true },
+  Mi: { ...L123, r1: true, r2: true },
+  // Fa de clé; alternative « fourche » : r1 + r3 (+ Mi♭ sans clé de résonance)
+  Fa: { ...L123, r1: true, r2: true, fKey: true },
+  "Fa#": { ...L123, r1: true },
+  Sol: { ...L123 },
+  "Sol#": { ...L123, gSharp: true },
   La: { l1: "closed", l2: true },
-  "Si♭": { l1: "closed", l2: true, r1: true }, // A + R1 side? Or Bis? Let's assume standard A + R1
+  "Si♭": { l1: "closed", l2: true, r1: true },
   Si: { l1: "closed" },
-  "Do Aigu": { l2: true, r1: true },
-  "Do# Aigu": {
-    l1: "half",
-    l2: true,
-    l3: true,
-    r1: true,
-    r2: true,
-    r3: true,
-    cSharp: true,
-  }, // Starts half hole range usually C# or D
-  "Ré Aigu": { l1: "half", l2: true, l3: true, r1: true, r2: true, r3: true },
-  "Mi♭ Aigu": {
-    l1: "half",
-    l2: true,
-    l3: true,
-    r1: true,
+  "Do Aigu": { l1: "closed", r1: true },
+
+  // Half-hole notes
+  "Do# Aigu": { ...HALF23, ...R123, cSharp: true },
+  "Ré Aigu": { ...HALF23, ...R123 },
+  "Mi♭ Aigu": { ...HALF23, ...R123, rightEb: true },
+
+  // First octave key (thumb)
+  "Mi Aigu": { octave1: true, ...L123, r1: true, r2: true },
+  "Fa Aigu": { octave1: true, ...L123, r1: true, r2: true, fKey: true },
+  "Fa# Aigu": { octave1: true, ...L123, r1: true },
+  "Sol Aigu": { octave1: true, ...L123 },
+  "Sol# Aigu": { octave1: true, ...L123, gSharp: true },
+
+  // Second octave key (side)
+  "La Aigu": { octave2: true, l1: "closed", l2: true },
+  "Si♭ Aigu": { octave2: true, l1: "closed", l2: true, r1: true },
+  "Si Aigu": { octave2: true, l1: "closed" },
+  "Do Suraigu": { octave2: true, l1: "closed", r1: true },
+
+  // Third register
+  "Do# Suraigu": { l2: true, l3: true, r1: true, c: true },
+  "Ré Suraigu": { ...HALF23, c: true },
+  "Mi♭ Suraigu": { ...HALF23, lowB: true, r2: true, r3: true },
+  "Mi Suraigu": {
+    octave1: true,
+    ...HALF23,
+    gSharp: true,
     r2: true,
     r3: true,
     rightEb: true,
   },
-  "Mi Aigu": { l1: "half", l2: true, l3: true, r1: true, r2: true },
-  "Fa Aigu": {
+  "Fa Suraigu": {
+    octave1: true,
     l1: "half",
     l2: true,
-    l3: true,
-    r1: true,
+    gSharp: true,
+    r2: true,
     r3: true,
     rightEb: true,
   },
-  "Sol Aigu": { l1: "half", l2: true, l3: true, octave3: true }, // Often octave 2 or 3 depending on model
+  "Fa# Suraigu": {
+    octave1: true,
+    l1: "closed",
+    l2: true,
+    r1: true,
+    r2: true,
+    fKey: true,
+  },
+  "Sol Suraigu": { octave1: true, l1: "closed", l3: true, r1: true },
 };
