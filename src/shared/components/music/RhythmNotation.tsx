@@ -223,7 +223,7 @@ export const RhythmNotation = ({
       }
 
       case "offbeat": {
-        const restX = fracX(beatX0, 0.25);
+        const restX = fracX(beatX0, 0);
         const x = fracX(beatX0, 0.5);
         const color = colorFor(onsetAt(0.5));
         return (

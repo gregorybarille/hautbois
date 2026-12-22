@@ -41,6 +41,7 @@ export const trumpet: InstrumentConfig = {
   labelKey: "instruments.trumpet",
   notes: Object.keys(TRUMPET_FINGERINGS),
   layout: "tall",
+  transpose: -2,
   NoteChart: ({ note, darkMode }) => (
     <ValveChart
       valves={["1", "2", "3"]}

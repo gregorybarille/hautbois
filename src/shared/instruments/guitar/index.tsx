@@ -7,6 +7,7 @@ export const guitar: InstrumentConfig = {
   labelKey: "instruments.guitar",
   notes: GUITAR_NOTES,
   layout: "tall",
+  chordCharts: true,
   NoteChart: ({ note, darkMode }) => {
     const chord = GUITAR_CHORDS[note];
     if (!chord) return null;

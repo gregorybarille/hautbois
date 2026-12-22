@@ -106,8 +106,8 @@ export const randomIntervalRoot = (): number =>
 
 // Spell an absolute semitone as the given scale degree of `root`: the degree
 // fixes the letter, the accidental makes up the difference (Fa# majeure gets
-// La# and Mi#, not Si♭ and Fa). Falls back to the chromatic spelling when a
-// single accidental isn't enough (double sharps/flats).
+// La# and Mi#, not Si♭ and Fa). Falls back to the chromatic spelling when no
+// accidental the app can write is enough (double flats).
 function spellDegree(root: string, degree: number, semitone: number): string {
   const parsed = parseNote(root);
   if (!parsed) return semitoneToName(semitone);
@@ -118,13 +118,18 @@ function spellDegree(root: string, degree: number, semitone: number): string {
   const octave = Math.floor(letterIdx / 7) + registerOctave;
   const natural = (noteSemitone(letter) ?? 0) + 12 * octave;
   const accidental = semitone - natural;
-  if (accidental < -1 || accidental > 1 || octave < -1 || octave > 1) {
+  if (accidental < -1 || accidental > 2 || octave < -1 || octave > 1) {
     return semitoneToName(semitone);
   }
-  const acc = accidental === 1 ? "#" : accidental === -1 ? "♭" : "";
+  const acc = accidental === -1 ? "♭" : "#".repeat(accidental);
   const suffix = octave === 1 ? " Aigu" : octave === -1 ? " Grave" : "";
   return `${letter}${acc}${suffix}`;
 }
+
+// Name of a scale's root as musicians write it: Sol# major would need 8 sharps,
+// so it is La♭. Saved card ids keep "Sol#".
+export const scaleRootName = (root: string, type: ScaleTypeId): string =>
+  type === "major" || type === "arp_major" ? root.replace("Sol#", "La♭") : root;
 
 // Generate the ascending note sequence for a scale/arpeggio starting on the
 // middle-octave root. Notes stay within the app's playable range.
@@ -134,7 +139,7 @@ export function generateScale(root: string, type: ScaleTypeId): ScaleNote[] {
   return intervals.map((offset, i) => {
     const semitone = base + offset;
     const name = degrees
-      ? spellDegree(root, degrees[i], semitone)
+      ? spellDegree(scaleRootName(root, type), degrees[i], semitone)
       : semitoneToName(semitone);
     return { name, semitone };
   });

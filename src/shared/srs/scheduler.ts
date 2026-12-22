@@ -207,12 +207,12 @@ export function pickWeighted(keyOrDeck: string | Deck, items: string[]): string 
   return items[items.length - 1];
 }
 
-// Weakest reviewed items (for the "focus" panel): lowest box, seen at least
-// once, most-lapsed first.
+// Weakest reviewed items (for the "focus" panel): lowest box, missed at
+// least once, most-lapsed first.
 export function weakItems(keyOrDeck: string | Deck, max: number): string[] {
   const deck = resolveDeck(keyOrDeck);
   return Object.entries(deck)
-    .filter(([, card]) => card.reps > 0 && card.box < 3)
+    .filter(([, card]) => card.lapses > 0 && card.box < 3)
     .sort((a, b) => a[1].box - b[1].box || b[1].lapses - a[1].lapses)
     .slice(0, max)
     .map(([id]) => id);

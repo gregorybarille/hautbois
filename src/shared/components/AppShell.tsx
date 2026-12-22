@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   Music,
   FileText,
@@ -21,6 +22,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
   INSTRUMENTS,
@@ -69,12 +77,13 @@ export const AppShell = ({
   const { t } = useTranslation();
   const [navOpen, setNavOpen] = useState(false);
 
-  // Close the mobile drawer on Escape.
+  // The sidebar takes over at Tailwind's md width (e.g. a phone turned sideways).
   useEffect(() => {
     if (!navOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setNavOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const wide = window.matchMedia("(min-width: 48rem)");
+    const close = () => setNavOpen(false);
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
   }, [navOpen]);
 
   const instrumentPicker = (
@@ -167,42 +176,37 @@ export const AppShell = ({
         {sidebar}
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setNavOpen(true)}
-          aria-label={t("nav.open")}
-        >
-          <Menu className="size-5" />
-        </Button>
-        <div className="min-w-0 flex-1">{brand}</div>
-        <ThemeToggle />
-      </header>
+      <Dialog open={navOpen} onOpenChange={setNavOpen}>
+        {/* Mobile top bar */}
+        <header className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={t("nav.open")}>
+              <Menu className="size-5" />
+            </Button>
+          </DialogTrigger>
+          <div className="min-w-0 flex-1">{brand}</div>
+          <ThemeToggle />
+        </header>
 
-      {/* Mobile drawer */}
-      {navOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setNavOpen(false)}
-          />
-          <aside className="animate-in slide-in-from-left absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col gap-6 overflow-y-auto border-r border-border bg-background p-4 duration-200">
+        {/* Mobile drawer */}
+        <DialogPortal>
+          <DialogOverlay className="bg-black/40" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="animate-in slide-in-from-left fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col gap-6 overflow-y-auto border-r border-border bg-background p-4 text-foreground duration-200 outline-none"
+          >
+            <DialogTitle className="sr-only">{t("nav.title")}</DialogTitle>
             <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setNavOpen(false)}
-                aria-label={t("nav.close")}
-              >
-                <X className="size-5" />
-              </Button>
+              <DialogPrimitive.Close asChild>
+                <Button variant="ghost" size="icon" aria-label={t("nav.close")}>
+                  <X className="size-5" />
+                </Button>
+              </DialogPrimitive.Close>
             </div>
             {sidebar}
-          </aside>
-        </div>
-      )}
+          </DialogPrimitive.Content>
+        </DialogPortal>
+      </Dialog>
 
       {/* Main content */}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">

@@ -97,6 +97,8 @@ interface InstrumentConfig {
   notes: string[];               // this instrument's playable note range
   NoteChart: (props) => ReactNode; // renders one fingering diagram
   layout: "tall" | "wide";          // where the chart sits relative to the staff
+  transpose?: number;             // semitones from written to sounding pitch
+  chordCharts?: boolean;          // charts are chords: hidden on the scales page
 }
 ```
 
@@ -156,7 +158,7 @@ composed/parsed ad hoc in each feature.
 ### Progress & history (`shared/progress/history.ts`)
 
 Every finished round calls `recordSession(exercise, correct, total)`, which
-appends one `Session` to a capped (500-entry) list in `localStorage`
+appends one `Session` to a capped (10,000-entry) list in `localStorage`
 (`hautbois-progress`). `currentStreak` walks calendar days (via
 `Date#setDate`, not fixed 24 h increments, so DST transitions can't skip or
 double-count a day), `sessionsToday` powers the daily goal, and `statsFor`
@@ -277,7 +279,7 @@ below) and no login, so data is per-browser/per-device.
 | ------------------------------------ | -------------------------------------------------- |
 | `hautbois-instrument`                | Selected `InstrumentId`                             |
 | `hautbois-theme`                      | `"light" \| "dark"`                                  |
-| `hautbois-progress`                    | Practice session log (`Session[]`, capped at 500)     |
+| `hautbois-progress`                    | Practice session log (`Session[]`, capped at 10,000)     |
 | `srs2-notes`                             | SRS deck for note-naming                               |
 | `srs2-intervals`                          | SRS deck for ear-training intervals                     |
 | `srs2-scales`                               | SRS deck for scales/arpeggios                            |

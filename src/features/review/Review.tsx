@@ -12,6 +12,7 @@ import {
   INTERVAL_IDS,
   SCALE_TYPES_BY_ID,
   generateScale,
+  scaleRootName,
   randomIntervalRoot,
   semitoneToFrequency,
 } from "@/shared/music/theory";
@@ -257,6 +258,7 @@ export const Review = ({ instrument, onNavigate }: ReviewProps) => {
       {card.type === "scale" && (
         <ScaleReviewCard
           id={card.id}
+          transpose={instrument.transpose ?? 0}
           revealed={revealed}
           audioOk={audioOk}
           onReveal={() => setRevealed(true)}
@@ -380,6 +382,7 @@ const RevealCard = ({
 // --- Self-graded scale ---
 const ScaleReviewCard = ({
   id,
+  transpose,
   revealed,
   audioOk,
   onReveal,
@@ -388,6 +391,7 @@ const ScaleReviewCard = ({
   t,
 }: {
   id: string;
+  transpose: number;
   revealed: boolean;
   audioOk: boolean;
   onReveal: () => void;
@@ -406,7 +410,7 @@ const ScaleReviewCard = ({
       <p className="text-muted-foreground">{t("review.recallScale")}</p>
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         <span className="text-3xl font-bold text-foreground">
-          {root} {typeLabel}
+          {scaleRootName(root, type)} {typeLabel}
         </span>
         {revealed ? (
           <>
@@ -422,7 +426,7 @@ const ScaleReviewCard = ({
                 variant="outline"
                 onClick={() =>
                   playSequence(
-                    scale.map((n) => semitoneToFrequency(n.semitone)),
+                    scale.map((n) => semitoneToFrequency(n.semitone + transpose)),
                   )
                 }
               >

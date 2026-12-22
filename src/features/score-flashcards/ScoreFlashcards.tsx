@@ -20,6 +20,7 @@ import {
 import { MusicScore } from "../../shared/components/music/MusicScore";
 import { NOTE_BASES, REGISTERS, Register, noteSemitone, withRegister } from "../../shared/music/notes";
 import { semitoneToFrequency } from "../../shared/music/theory";
+import { InstrumentConfig } from "../../shared/instruments";
 import { isAudioSupported, playFrequency } from "../../shared/audio/synth";
 import { useNoteSpeechRecognition } from "../../shared/hooks/useNoteSpeechRecognition";
 import { review, selectPractice } from "../../shared/srs/scheduler";
@@ -43,7 +44,11 @@ interface NoteResult {
   userAnswer?: string;
 }
 
-export const ScoreFlashcards = () => {
+interface ScoreFlashcardsProps {
+  instrument: InstrumentConfig;
+}
+
+export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const audioOk = isAudioSupported();
@@ -85,7 +90,8 @@ export const ScoreFlashcards = () => {
     const current = generatedNotes[currentNoteIndex];
     if (!current) return;
     const semitone = noteSemitone(current.pitch);
-    if (semitone !== null) playFrequency(semitoneToFrequency(semitone));
+    if (semitone === null) return;
+    playFrequency(semitoneToFrequency(semitone + (instrument.transpose ?? 0)));
   };
 
   // Vérifier la réponse

@@ -12,7 +12,8 @@ export interface Session {
 }
 
 const KEY = "hautbois-progress";
-const MAX_SESSIONS = 500;
+const MAX_SESSIONS = 10_000; // about 600 kB, years of practice
+const CHART_SESSIONS = 500;
 
 export function loadHistory(): Session[] {
   if (typeof window === "undefined") return [];
@@ -87,7 +88,7 @@ export function currentStreak(history: Session[]): number {
 export interface ExerciseStats {
   count: number;
   lastAccuracy: number | null; // 0..100
-  series: number[]; // accuracy per session (chronological)
+  series: number[]; // accuracy of the latest sessions (chronological)
 }
 
 export function statsFor(
@@ -95,7 +96,7 @@ export function statsFor(
   exercise: ExerciseId,
 ): ExerciseStats {
   const sessions = history.filter((s) => s.exercise === exercise);
-  const series = sessions.map((s) => Math.round((s.correct / s.total) * 100));
+  const series = sessions.slice(-CHART_SESSIONS).map((s) => Math.round((s.correct / s.total) * 100));
   return {
     count: sessions.length,
     lastAccuracy: series.length ? series[series.length - 1] : null,
