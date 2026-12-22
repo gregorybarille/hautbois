@@ -165,11 +165,16 @@ test("scales: the staff scrolls to the current note", () => {
   expect(scroller.scrollLeft).toBe(before + 50);
 });
 
+const checkbox = (name: string) =>
+  [...host.querySelectorAll("label")]
+    .find((label) => label.textContent === name)!
+    .querySelector("input")!;
+
 test("ear training: switching off the current interval draws a new one", () => {
   localStorage.setItem("ear-enabled-intervals", '["7"]');
   show(<EarTraining />);
-  click(button("Octave"));
-  click(button("Quinte juste"));
+  click(checkbox("Octave"));
+  click(checkbox("Quinte juste"));
   // The only answer left must be the right one.
   click(host.querySelector(".grid button")!);
   expect(host.textContent).toContain("Correct !");
@@ -178,9 +183,9 @@ test("ear training: switching off the current interval draws a new one", () => {
 test("ear training: feedback stays when its interval is switched off", () => {
   localStorage.setItem("ear-enabled-intervals", '["7"]');
   show(<EarTraining />);
-  click(button("Octave"));
+  click(checkbox("Octave"));
   click([...host.querySelectorAll(".grid button")][0]);
-  click(button("Quinte juste"));
+  click(checkbox("Quinte juste"));
   expect(host.textContent).toContain("Correct !");
 });
 
@@ -1026,4 +1031,66 @@ test("metronome: goes on when the page is hidden, and after an interruption", as
   expect(request).toHaveBeenCalledTimes(2);
   await act(async () => click(button("Arrêter")));
   expect(release).toHaveBeenCalledOnce();
+});
+
+test("customize: choices are searched without accents, and one always stays on", () => {
+  localStorage.setItem("rhythm-enabled-cells", '["quarter","rest"]');
+  show(<RhythmTrainer />);
+  const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+  const boxes = () => [...host.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  const names = () => boxes().map((box) => box.parentElement!.textContent);
+  const search = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const saved = () => JSON.parse(localStorage.getItem("rhythm-enabled-cells")!);
+  expect(boxes()).toHaveLength(41);
+  search("LIEES noires");
+  expect(names()).toEqual([
+    "Deux noires liées",
+    "Noire liée à deux croches",
+    "Noire pointée liée à trois croches",
+  ]);
+  click(boxes()[0]);
+  search("noires");
+  expect(names()).toContain("Noire");
+  expect(saved()).toEqual(["quarter", "rest", "tiedQuarters"]);
+  search("6/8 pointe");
+  expect(names()).toContain("Soupir pointé");
+  expect(names()).not.toContain("Blanche");
+  search("doubles");
+  expect(names()).toContain("Six doubles-croches");
+  expect(names()).not.toContain("Deux croches");
+  search("silences");
+  expect(names()).toContain("Demi-pause");
+  search("xyz");
+  expect(boxes()).toHaveLength(0);
+  expect(host.textContent).toContain("Aucun résultat");
+  search("");
+  for (const box of boxes().filter((b) => b.checked)) click(box);
+  expect(saved()).toHaveLength(1);
+  expect(boxes().filter((b) => b.checked)).toHaveLength(1);
+});
+
+test("customize: every interval is offered once", () => {
+  show(<EarTraining />);
+  expect(host.querySelectorAll("input[type=checkbox]")).toHaveLength(12);
+  expect(host.textContent).toContain("12 sur 12");
+});
+
+test("customize: spaces can be typed in the search while a rhythm runs", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playClick").mockImplementation(() => {});
+  show(<RhythmTrainer />);
+  click(button("Démarrer"));
+  act(() => vi.advanceTimersByTime(500));
+  const space = () => new KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true });
+  const typed = space();
+  act(() => host.querySelector("input[type=search]")!.dispatchEvent(typed));
+  expect(typed.defaultPrevented).toBe(false);
+  const tapped = space();
+  act(() => document.body.dispatchEvent(tapped));
+  expect(tapped.defaultPrevented).toBe(true);
 });

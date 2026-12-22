@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { ChoiceGrid, FeedbackRow } from "@/shared/components/quiz";
-import { Chips, Customize } from "@/shared/components/Customize";
+import { ChoiceList, Customize } from "@/shared/components/Customize";
 import {
   INTERVALS,
   INTERVAL_IDS,
@@ -28,6 +28,13 @@ interface Answer {
 }
 
 const playQuestion = (q: Question) => playInterval(q.root, q.semitones);
+
+// The columns of the choices, by size in semitones.
+const INTERVAL_GROUPS = [
+  { id: "small", upTo: 4 },
+  { id: "middle", upTo: 7 },
+  { id: "large", upTo: 12 },
+];
 
 export const EarTraining = () => {
   const { t } = useTranslation();
@@ -107,7 +114,7 @@ export const EarTraining = () => {
 
       <div className="flex items-center justify-between">
         <div className="flex gap-2">
-          <Badge className="bg-green-600 text-white">✓ {score.correct}</Badge>
+          <Badge className="bg-green-700 text-white">✓ {score.correct}</Badge>
           <Badge variant="destructive">✗ {score.incorrect}</Badge>
         </div>
       </div>
@@ -151,11 +158,14 @@ export const EarTraining = () => {
       />
 
       <Customize>
-        <Chips
+        <ChoiceList
           label={t("ear.selectIntervals")}
-          options={INTERVALS.map((i) => ({
-            id: String(i.semitones),
-            label: t(i.labelKey),
+          groups={INTERVAL_GROUPS.map(({ id, upTo }, g) => ({
+            label: t(`ear.groups.${id}`),
+            options: INTERVALS.filter(
+              ({ semitones }) =>
+                semitones <= upTo && semitones > (INTERVAL_GROUPS[g - 1]?.upTo ?? 0),
+            ).map((i) => ({ id: String(i.semitones), label: t(i.labelKey) })),
           }))}
           active={activeIds}
           onChange={changeIntervals}

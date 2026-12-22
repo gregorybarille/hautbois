@@ -8,6 +8,7 @@ import {
   CELLS_BY_ID,
   RHYTHM_CELL_TYPES,
   RHYTHM_CELL_TYPE_IDS,
+  RHYTHM_GROUPS,
   cellBeats,
   cellPassed,
   cellSounds,
@@ -294,3 +295,7 @@ test.each([
     expect(cellPassed(pattern!, id, score)).toBe(true);
   },
 );
+
+test("every rhythm is in one group of the free drill", () => {
+  expect(RHYTHM_GROUPS.flatMap(({ cells }) => cells).sort()).toEqual([...RHYTHM_CELL_TYPE_IDS].sort());
+});

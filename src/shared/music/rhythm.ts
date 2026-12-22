@@ -125,6 +125,46 @@ export const RHYTHM_CELL_TYPE_IDS = RHYTHM_CELL_TYPES.map((c) => c.id);
 // What the free drill starts with.
 export const DEFAULT_CELL_IDS = ["quarter", "rest", "eighths", "half", "sixteenths"];
 
+// How the free drill lists them.
+export const RHYTHM_GROUPS = [
+  { id: "long", cells: ["quarter", "half", "dottedHalf", "whole"] },
+  { id: "rests", cells: ["rest", "halfRest", "eighthRest", "offbeat", "sixteenthRest", "offSixteenths"] },
+  {
+    id: "short",
+    cells: [
+      "eighths",
+      "dottedQuarter",
+      "sixteenths",
+      "eighthTwoSixteenths",
+      "twoSixteenthsEighth",
+      "dotted",
+      "reverseDotted",
+    ],
+  },
+  { id: "triplets", cells: ["triplet", "quarterTriplet"] },
+  {
+    id: "ties",
+    cells: ["syncopation", "syncopette", "tiedQuarters", "tiedQuarterEighths", "tiedEighths", "tiedSixteenths"],
+  },
+  {
+    id: "ternary",
+    cells: [
+      "tBeat",
+      "tHalf",
+      "tEighths",
+      "tQuarterEighth",
+      "tEighthQuarter",
+      "tSixteenths",
+      "tEighthTwoSixteenths",
+      "tQuarterTwoSixteenths",
+      "tSiciliana",
+      "tTied",
+      "tDuplet",
+    ],
+  },
+  { id: "ternaryRests", cells: ["tRest", "tQuarterRest", "tRestEighth", "tEighthRests", "tRestEighths"] },
+];
+
 export const CELLS_BY_ID: Record<string, RhythmCell> = Object.fromEntries(
   RHYTHM_CELL_TYPES.map((c) => [c.id, c]),
 );

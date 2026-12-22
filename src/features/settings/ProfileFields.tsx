@@ -36,7 +36,7 @@ function RadioGroup<T extends string>({
               "flex min-h-12 cursor-pointer items-center rounded-xl border px-4 py-2 font-medium transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
               option.id === value
                 ? "border-primary bg-primary text-primary-foreground"
-                : "border-border hover:bg-muted",
+                : "border-input bg-card shadow-xs hover:border-primary hover:bg-accent",
             )}
           >
             <input

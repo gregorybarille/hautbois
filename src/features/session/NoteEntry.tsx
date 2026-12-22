@@ -33,7 +33,7 @@ export const NoteEntry = ({ expected, given, onDone }: NoteEntryProps) => {
               key={i}
               className={cn(
                 "flex min-h-14 min-w-0 max-w-16 flex-1 flex-col items-center justify-center rounded-xl border-2 text-base font-semibold",
-                i === entered.length ? "border-primary" : "border-border",
+                i === entered.length ? "border-primary-strong bg-accent" : "border-border",
                 checked && !wrong && "border-green-500 text-green-700 dark:text-green-300",
                 wrong && "border-red-500",
               )}

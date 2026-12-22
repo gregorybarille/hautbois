@@ -49,50 +49,56 @@ export const Today = ({
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
       <h1 className="text-3xl font-bold">{t("nav.today")}</h1>
 
-      <Card className="gap-5 p-6">
-        <div className="flex items-center justify-between gap-3">
+      <Card className="gap-0 p-0">
+        <div className="flex items-center justify-between gap-3 bg-primary px-5 py-4 text-primary-foreground">
           <h2 className="text-xl font-semibold">
             {empty ? t("today.allDone") : t("today.session")}
           </h2>
           {doneToday && (
-            <span className="flex items-center gap-1 text-sm font-medium text-green-700 dark:text-green-400">
+            <span className="flex items-center gap-1 text-sm font-semibold">
               <Check className="size-4" />
               {t("today.done")}
             </span>
           )}
         </div>
 
-        {empty ? (
-          <p className="text-muted-foreground">{t("today.comeBack")}</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {plan.due.length > 0 && (
-              <li className="flex items-center gap-3">
-                <RefreshCw className="size-5 shrink-0 text-muted-foreground" />
-                {t("today.reviews", { count: plan.due.length })}
-              </li>
-            )}
-            {plan.fresh.map(({ skill }) => (
-              <li key={skill.id} className="flex items-center gap-3">
-                <Sparkles className="size-5 shrink-0 text-amber-500" />
-                <span>
-                  {t("today.new")} : {skill.title}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="flex flex-col gap-5 p-5 text-base">
+          {empty ? (
+            <p className="text-muted-foreground">{t("today.comeBack")}</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {plan.due.length > 0 && (
+                <li className="flex items-center gap-3">
+                  <span className="shrink-0 rounded-xl bg-secondary p-2 text-secondary-foreground">
+                    <RefreshCw className="size-5" />
+                  </span>
+                  {t("today.reviews", { count: plan.due.length })}
+                </li>
+              )}
+              {plan.fresh.map(({ skill }) => (
+                <li key={skill.id} className="flex items-center gap-3">
+                  <span data-tone={skill.family} className="shrink-0 rounded-xl bg-tint p-2 text-tone">
+                    <Sparkles className="size-5" />
+                  </span>
+                  <span>
+                    {t("today.new")} : {skill.title}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        {empty ? (
-          <Button size="lg" variant="outline" className="h-14 text-lg" onClick={onTools}>
-            {t("today.freePractice")}
-          </Button>
-        ) : (
-          <Button size="lg" className="h-14 text-lg" onClick={onStart}>
-            <Play className="size-5" />
-            {doneToday ? t("today.again") : t("today.start")}
-          </Button>
-        )}
+          {empty ? (
+            <Button size="lg" variant="outline" className="h-14 text-lg" onClick={onTools}>
+              {t("today.freePractice")}
+            </Button>
+          ) : (
+            <Button size="lg" className="h-14 text-lg" onClick={onStart}>
+              <Play className="size-5" />
+              {doneToday ? t("today.again") : t("today.start")}
+            </Button>
+          )}
+        </div>
       </Card>
 
       {nextLevel && progress.started === progress.total && (

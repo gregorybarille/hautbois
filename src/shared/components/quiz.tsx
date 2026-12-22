@@ -50,7 +50,7 @@ export function ChoiceGrid<T>({
             className={cn(
               "h-auto min-h-14 py-2 text-base font-semibold whitespace-normal disabled:opacity-100",
               isCorrect &&
-                "border-green-500 bg-green-500/15 text-green-700 dark:text-green-300",
+                "border-green-500 bg-green-500/15 text-green-800 dark:text-green-300",
               isWrong &&
                 "border-red-500 bg-red-500/15 text-red-700 dark:text-red-300",
             )}
@@ -83,7 +83,7 @@ export const FeedbackRow = ({ answer, onNext, t, focusNext = true, idle }: Feedb
           className={cn(
             "text-lg font-semibold",
             answer.correct
-              ? "text-green-600 dark:text-green-400"
+              ? "text-green-700 dark:text-green-400"
               : "text-red-600 dark:text-red-400",
           )}
         >

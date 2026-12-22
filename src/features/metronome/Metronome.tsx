@@ -99,7 +99,7 @@ export const Metronome = () => {
           max={FASTEST}
           value={bpm}
           onChange={(e) => setBpm(Number(e.target.value))}
-          className="h-8 w-full cursor-pointer accent-primary"
+          className="h-8 w-full cursor-pointer accent-primary-strong"
         />
       </div>
 

@@ -66,6 +66,11 @@
     "noAudioTitle": "Audio non disponible",
     "noAudio": "Votre navigateur ne supporte pas la synthèse audio.",
     "selectIntervals": "Intervalles à pratiquer",
+    "groups": {
+      "small": "Secondes et tierces",
+      "middle": "Quarte, triton, quinte",
+      "large": "Sixtes, septièmes, octave"
+    },
     "intervals": {
       "m2": "Seconde mineure",
       "M2": "Seconde majeure",
@@ -84,6 +89,15 @@
   "rhythm": {
     "instructions": "Écoutez le décompte, puis tapez le rythme affiché (barre d'espace ou zone tactile).",
     "selectTypes": "Types de rythme à pratiquer",
+    "groups": {
+      "long": "Noires, blanches, ronde",
+      "rests": "Silences et contretemps",
+      "short": "Croches et doubles",
+      "triplets": "Triolets",
+      "ties": "Syncopes et liaisons",
+      "ternary": "6/8 : notes",
+      "ternaryRests": "6/8 : silences"
+    },
     "cellTypes": {
       "quarter": "Noire",
       "rest": "Soupir",
@@ -181,7 +195,10 @@
       "middle": "Moyen",
       "aigu": "Aigu"
     },
-    "customize": "Personnaliser"
+    "customize": "Personnaliser",
+    "search": "Rechercher",
+    "noResult": "Aucun résultat",
+    "chosen": "{{count}} sur {{total}}"
   },
   "theme": {
     "switchToDark": "Passer en mode sombre",
