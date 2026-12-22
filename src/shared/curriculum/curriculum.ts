@@ -1,6 +1,9 @@
-// What a student learns, level by level: cycle 1 of French formation musicale,
-// after the year-by-year syllabus of the Toulouse conservatoire. Each item is
-// one spaced-repetition card; question.ts turns it into a question.
+// What a student learns, level by level: cycles 1 and 2 of French formation
+// musicale. Cycle 1 follows the year-by-year syllabus of the Toulouse
+// conservatoire. Cycle 2 follows the skills Paris expects at its end; no common
+// year-by-year syllabus exists, so their order here is ours. Each item is one
+// spaced-repetition card; question.ts turns it into a question.
+import type { Clef } from "@/shared/components/music/MusicScore";
 import { InstrumentConfig } from "@/shared/instruments";
 import {
   naturalsBetween,
@@ -8,10 +11,19 @@ import {
   parseNote,
 } from "@/shared/music/notes";
 import { ScaleTypeId, generateScale } from "@/shared/music/theory";
-import { DECK, parseScaleCardId } from "@/shared/srs/decks";
+import { DECK, parseScaleCardId, scaleCardId } from "@/shared/srs/decks";
 import { loadDeck } from "@/shared/srs/scheduler";
 
-export const LEVEL_IDS = ["1C1", "1C2", "1C3", "1C4"] as const;
+export const LEVEL_IDS = [
+  "1C1",
+  "1C2",
+  "1C3",
+  "1C4",
+  "2C1",
+  "2C2",
+  "2C3",
+  "2C4",
+] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
 
 export const FAMILY_IDS = [
@@ -38,14 +50,34 @@ export interface Skill {
 }
 
 // --- Reading: lowest and highest note of each year (C4 = 0) ---
-export const READING: Record<LevelId, { sol: [number, number]; fa: [number, number] }> = {
+type Range = [low: number, high: number];
+type Ranges = { sol: Range; fa: Range } & Partial<Record<Clef, Range>>;
+
+// The C clefs go one ledger line beyond the staff.
+const END_OF_CYCLE_1: Ranges = { sol: [-5, 24], fa: [-24, 5] };
+const UT3: Range = [-10, 11];
+const UT4: Range = [-13, 7];
+const UT1: Range = [-3, 17];
+
+export const READING: Record<LevelId, Ranges> = {
   "1C1": { sol: [0, 12], fa: [-12, 0] },
   "1C2": { sol: [-1, 19], fa: [-17, 2] },
   "1C3": { sol: [-3, 21], fa: [-20, 4] },
-  "1C4": { sol: [-5, 24], fa: [-24, 5] },
+  "1C4": END_OF_CYCLE_1,
+  "2C1": { ...END_OF_CYCLE_1, ut3: UT3 },
+  "2C2": { ...END_OF_CYCLE_1, ut3: UT3, ut4: UT4 },
+  "2C3": { ...END_OF_CYCLE_1, ut3: UT3, ut4: UT4 },
+  "2C4": { ...END_OF_CYCLE_1, ut3: UT3, ut4: UT4, ut1: UT1 },
 };
 
-export const BASS = "fa|"; // prefix of the bass-clef cards of the notes deck
+const CLEF_NAMES: Record<Clef, string> = {
+  sol: "Clé de sol",
+  fa: "Clé de fa",
+  ut1: "Clé d'ut 1re ligne",
+  ut3: "Clé d'ut 3e ligne",
+  ut4: "Clé d'ut 4e ligne",
+};
+const clefsOf = (level: LevelId) => Object.keys(READING[level]) as Clef[];
 
 const previous = (level: LevelId): LevelId | undefined =>
   LEVEL_IDS[LEVEL_IDS.indexOf(level) - 1];
@@ -53,20 +85,22 @@ const previous = (level: LevelId): LevelId | undefined =>
 const plain = (note: string) => note.replace(/ .*/, "");
 
 function readingSkills(level: LevelId): Skill[] {
-  return (["sol", "fa"] as const).map((clef) => {
+  return clefsOf(level).map((clef) => {
     const before = previous(level);
-    const known = before ? naturalsBetween(...READING[before][clef]) : [];
-    const range = naturalsBetween(...READING[level][clef]);
+    const seen = before && READING[before][clef];
+    const known = seen ? naturalsBetween(...seen) : [];
+    const range = naturalsBetween(...READING[level][clef]!);
     const items = range.filter((note) => !known.includes(note));
     return {
       id: `${level}-${clef}`,
       level,
       family: "reading",
-      title: before
-        ? `Clé de ${clef} : plus grave et plus aigu`
-        : `Clé de ${clef} : de Do à Do`,
+      title: `${CLEF_NAMES[clef]}${
+        seen ? " : plus grave et plus aigu" : before ? "" : " : de Do à Do"
+      }`,
       deck: DECK.notes,
-      items: clef === "fa" ? items.map((note) => BASS + note) : items,
+      // Treble cards have no prefix: they are older than the other clefs.
+      items: clef === "sol" ? items : items.map((note) => `${clef}|${note}`),
     };
   });
 }
@@ -84,11 +118,24 @@ const minor = (root: string): Key => ({
   name: `${root.toLowerCase()} mineur`,
 });
 
-const KEYS: Record<LevelId, Key[]> = {
+export const KEYS: Record<LevelId, Key[]> = {
   "1C1": [major("Do")],
   "1C2": [minor("La"), major("Fa"), minor("Ré")],
   "1C3": [major("Sol"), minor("Mi"), major("Ré")],
   "1C4": [major("Si♭"), minor("Sol"), minor("Si")],
+  "2C1": [major("La"), minor("Fa#"), major("Mi♭"), minor("Do")],
+  "2C2": [major("Mi"), minor("Do#"), major("La♭"), minor("Fa")],
+  "2C3": [major("Si"), minor("Sol#"), major("Ré♭"), minor("Si♭")],
+  "2C4": [
+    major("Fa#"),
+    minor("Ré#"),
+    major("Sol♭"),
+    minor("Mi♭"),
+    major("Do#"),
+    minor("La#"),
+    major("Do♭"),
+    minor("La♭"),
+  ],
 };
 export const ALL_KEYS = Object.values(KEYS).flat();
 export const KEY_BY_NAME = Object.fromEntries(ALL_KEYS.map((k) => [k.name, k]));
@@ -97,14 +144,25 @@ export const KEY_BY_NAME = Object.fromEntries(ALL_KEYS.map((k) => [k.name, k]));
 export const keyNotes = (key: Key, type = key.type) =>
   generateScale(key.root, type).map((note) => plain(note.name));
 
+const FLATS = ["Si♭", "Mi♭", "La♭", "Ré♭", "Sol♭", "Do♭", "Fa♭"];
+const SHARPS = ["Fa#", "Do#", "Sol#", "Ré#", "La#", "Mi#", "Si#"];
+
+// The key signature, in the order it is written.
+export function signatureOf(key: Key): string[] {
+  const notes = keyNotes(key, key.type === "major" ? "major" : "minor_natural");
+  return [...FLATS, ...SHARPS].filter((note) => notes.includes(note));
+}
+
 export type KeyFact =
   | "armure"
+  | "lecture"
   | "tonique"
   | "accord"
   | "relative"
   | "sensible"
   | "dominante"
-  | "accordDominante";
+  | "accordDominante"
+  | "accordSeptieme";
 
 const FACTS: Record<LevelId, [KeyFact, string][]> = {
   "1C1": [
@@ -129,6 +187,29 @@ const FACTS: Record<LevelId, [KeyFact, string][]> = {
     ["accord", "Accord de tonique"],
     ["accordDominante", "Accord de dominante"],
   ],
+  "2C1": [
+    ["armure", "Armures à trois altérations"],
+    ["lecture", "Reconnaître une armure"],
+    ["relative", "Relatives"],
+    ["sensible", "Note sensible"],
+  ],
+  "2C2": [
+    ["armure", "Armures à quatre altérations"],
+    ["lecture", "Reconnaître une armure"],
+    ["relative", "Relatives"],
+    ["accordDominante", "Accord de dominante"],
+  ],
+  "2C3": [
+    ["armure", "Armures à cinq altérations"],
+    ["lecture", "Reconnaître une armure"],
+    ["relative", "Relatives"],
+    ["accordSeptieme", "Accord de septième de dominante"],
+  ],
+  "2C4": [
+    ["armure", "Armures à six et sept altérations"],
+    ["lecture", "Reconnaître une armure"],
+    ["relative", "Relatives"],
+  ],
 };
 
 const keySkills = (level: LevelId): Skill[] =>
@@ -138,7 +219,10 @@ const keySkills = (level: LevelId): Skill[] =>
     family: "keys",
     title: level === "1C1" ? `${title} de Do majeur` : title,
     deck: DECK.keys,
-    items: KEYS[level].map((key) => `${fact}|${key.name}`),
+    // A signature alone names a major key; its relative has the same one.
+    items: KEYS[level]
+      .filter((key) => fact !== "lecture" || key.type === "major")
+      .map((key) => `${fact}|${key.name}`),
   }));
 
 // --- Vocabulary ---
@@ -149,7 +233,7 @@ export interface Term {
   close?: string;
 }
 
-const VOCABULARY: Record<LevelId, [string, Term[]][]> = {
+const VOCABULARY: Record<LevelId, [title: string, terms: Term[], prompt?: string][]> = {
   "1C1": [
     [
       "Tempo",
@@ -220,9 +304,130 @@ const VOCABULARY: Record<LevelId, [string, Term[]][]> = {
       ],
     ],
   ],
+  "2C1": [
+    [
+      "Expression",
+      [
+        { term: "Cantabile", meaning: "Chantant" },
+        { term: "Dolce", meaning: "Avec douceur" },
+        { term: "Espressivo", meaning: "Expressif" },
+        { term: "Maestoso", meaning: "Majestueux" },
+        { term: "Con fuoco", meaning: "Avec feu" },
+        { term: "Leggiero", meaning: "Léger" },
+      ],
+    ],
+    [
+      "Articulations et effets",
+      [
+        { term: "Tenuto", meaning: "Note tenue pendant toute sa valeur" },
+        { term: "Marcato", meaning: "Marqué, chaque note accentuée", close: "accent" },
+        { term: "Sforzando (sfz)", meaning: "Accent fort et soudain", close: "accent" },
+        { term: "Point d'orgue", meaning: "Son ou silence prolongé à volonté" },
+        { term: "Con sordino", meaning: "Avec la sourdine" },
+        { term: "Tremolo", meaning: "Même note répétée très vite" },
+      ],
+    ],
+  ],
+  "2C2": [
+    [
+      "Changements de tempo",
+      [
+        { term: "Accelerando", meaning: "En accélérant peu à peu", close: "faster" },
+        { term: "Più mosso", meaning: "Plus animé", close: "faster" },
+        { term: "Meno mosso", meaning: "Moins animé" },
+        { term: "A tempo", meaning: "Retour à la vitesse de départ" },
+        { term: "Rubato", meaning: "Tempo souple, librement étiré" },
+        { term: "Poco a poco", meaning: "Peu à peu" },
+      ],
+    ],
+    [
+      "Degrés de la gamme",
+      [
+        { term: "Tonique", meaning: "1er degré" },
+        { term: "Sus-tonique", meaning: "2e degré" },
+        { term: "Médiante", meaning: "3e degré" },
+        { term: "Sous-dominante", meaning: "4e degré" },
+        { term: "Dominante", meaning: "5e degré" },
+        { term: "Sus-dominante", meaning: "6e degré" },
+        { term: "Sensible", meaning: "7e degré, un demi-ton sous la tonique" },
+      ],
+      "Quel est ce degré ?",
+    ],
+    [
+      "Ornements",
+      [
+        { term: "Mordant", meaning: "Aller-retour rapide vers la note voisine" },
+        { term: "Gruppetto", meaning: "Petit groupe de notes tournant autour de la note" },
+        { term: "Accord arpégé", meaning: "Notes jouées l'une après l'autre, très vite" },
+        { term: "Glissando", meaning: "Glissement d'une note à une autre" },
+      ],
+    ],
+  ],
+  "2C3": [
+    [
+      "Instruments transpositeurs",
+      [
+        { term: "Clarinette en Si♭", meaning: "Un ton plus bas" },
+        { term: "Cor en Fa", meaning: "Une quinte plus bas" },
+        { term: "Saxophone alto en Mi♭", meaning: "Une sixte majeure plus bas" },
+        { term: "Contrebasse", meaning: "Une octave plus bas" },
+        { term: "Piccolo", meaning: "Une octave plus haut" },
+      ],
+      "Comment sonne-t-il par rapport à la note écrite ?",
+    ],
+    [
+      "Formations",
+      [
+        { term: "Quatuor à cordes", meaning: "Deux violons, alto, violoncelle" },
+        { term: "Trio à cordes", meaning: "Violon, alto, violoncelle" },
+        { term: "Trio d'anches", meaning: "Hautbois, clarinette, basson" },
+        { term: "Quintette à vent", meaning: "Flûte, hautbois, clarinette, cor, basson" },
+        { term: "Quintette de cuivres", meaning: "Deux trompettes, cor, trombone, tuba" },
+      ],
+      "Quels instruments la composent ?",
+    ],
+  ],
+  "2C4": [
+    [
+      "Formes",
+      [
+        { term: "Rondo", meaning: "Un refrain revient entre des couplets" },
+        { term: "Forme sonate", meaning: "Exposition, développement, réexposition" },
+        { term: "Thème et variations", meaning: "Une mélodie reprise et transformée" },
+        { term: "Fugue", meaning: "Un sujet entre tour à tour à chaque voix" },
+        { term: "Suite", meaning: "Une série de danses" },
+      ],
+      "Comment cette forme est-elle construite ?",
+    ],
+    [
+      "Périodes",
+      [
+        { term: "Renaissance", meaning: "XVe et XVIe siècles : Josquin des Prés" },
+        { term: "Baroque", meaning: "De 1600 à 1750 environ : Bach, Vivaldi" },
+        { term: "Classique", meaning: "De 1750 à 1820 environ : Haydn, Mozart" },
+        { term: "Romantique", meaning: "XIXe siècle : Chopin, Brahms" },
+        { term: "Moderne", meaning: "Début du XXe siècle : Debussy, Stravinsky" },
+      ],
+      "À quand remonte cette période ?",
+    ],
+    [
+      "Chiffrage des accords",
+      [
+        { term: "Chiffrage 5", meaning: "Accord parfait, état fondamental" },
+        { term: "Chiffrage 6", meaning: "Accord parfait, premier renversement" },
+        { term: "Chiffrage 6/4", meaning: "Accord parfait, second renversement" },
+        { term: "Chiffrage 7/+", meaning: "Septième de dominante, état fondamental" },
+        { term: "Chiffrage +6", meaning: "Septième de dominante, deuxième renversement" },
+        { term: "Chiffrage +4", meaning: "Septième de dominante, troisième renversement" },
+      ],
+      "Quel accord ce chiffrage indique-t-il ?",
+    ],
+  ],
 };
 export const ALL_TERMS = LEVEL_IDS.flatMap((level) =>
-  VOCABULARY[level].flatMap(([, terms]) => terms.map((term) => ({ ...term, level }))),
+  VOCABULARY[level].flatMap(([title, terms, prompt]) =>
+    terms.map((term) => ({ ...term, level, topic: `${level} ${title}`, prompt })),
+  ),
 );
 
 const vocabularySkills = (level: LevelId): Skill[] =>
@@ -261,8 +466,27 @@ const RHYTHM: Record<LevelId, SkillSpec[]> = {
     ["6/8 : croches et silences", ["tEighthRests", "tRestEighths", "tRestEighth"]],
     ["6/8 : noire pointée liée", ["tTied"]],
   ],
+  "2C1": [
+    ["Syncopette, double-croche pointée", ["syncopette", "reverseDotted"]],
+    ["Mesures à 2/4 et 3/4", ["metre:2-4", "metre:3-4"]],
+    ["6/8 : doubles-croches", ["tEighthTwoSixteenths", "tQuarterTwoSixteenths"]],
+  ],
+  "2C2": [
+    ["Triolet de noires", ["quarterTriplet"]],
+    ["6/8 : croche-noire, duolet", ["tEighthQuarter", "tDuplet"]],
+    ["Mesure à 9/8", ["metre:9-8"]],
+  ],
+  "2C3": [
+    ["Quart de soupir", ["sixteenthRest"]],
+    ["Mesure à 12/8", ["metre:12-8"]],
+  ],
+  "2C4": [
+    ["Contretemps de doubles, doubles liées", ["offSixteenths", "tiedSixteenths"]],
+    ["Mesure à 5/4", ["metre:5-4"]],
+  ],
 };
 
+const CHORDS = ["accord:M", "accord:m", "accord:dim", "accord:aug"];
 const EAR: Record<LevelId, SkillSpec[]> = {
   "1C1": [
     ["Seconde, tierce ou octave", ["seconde", "tierce", "octave"]],
@@ -276,12 +500,34 @@ const EAR: Record<LevelId, SkillSpec[]> = {
   ],
   "1C3": [["Quarte ou quinte", ["cmp:5", "cmp:7"]]],
   "1C4": [["Cadences", ["cadence:parfaite", "cadence:demi"]]],
+  "2C1": [],
+  "2C2": [
+    ["Accords diminué et augmenté", ["accord:dim", "accord:aug"], CHORDS],
+    ["Gammes mineures", ["gamme:naturelle", "gamme:harmonique", "gamme:melodique"]],
+  ],
+  "2C3": [
+    ["Septième de dominante", ["accord:7"], [...CHORDS, "accord:7"]],
+    [
+      "Cadences plagale et rompue",
+      ["cadence:plagale", "cadence:rompue"],
+      ["cadence:parfaite", "cadence:demi", "cadence:plagale", "cadence:rompue"],
+    ],
+  ],
+  "2C4": [
+    [
+      "Renversements de l'accord majeur",
+      ["renversement:5", "renversement:6", "renversement:64"],
+    ],
+  ],
 };
 
 const CYCLE_INTERVALS = ["1", "2", "3", "4", "5", "7", "12"];
+const SIXTHS_SEVENTHS = ["8", "9", "10", "11"];
 const INTERVALS: Partial<Record<LevelId, SkillSpec>> = {
   "1C3": ["Secondes, tierces et octave", ["1", "2", "3", "4", "12"]],
   "1C4": ["Tous les intervalles du cycle", ["5", "7"], CYCLE_INTERVALS],
+  "2C1": ["Sixtes et septièmes", SIXTHS_SEVENTHS, ["4", "5", "7", ...SIXTHS_SEVENTHS, "12"]],
+  "2C2": ["Triton", ["6"], ["4", "5", "6", "7", "8"]],
 };
 
 const WRITTEN: Record<LevelId, SkillSpec> = {
@@ -296,6 +542,10 @@ const WRITTEN: Record<LevelId, SkillSpec> = {
     ["6", "7"],
     ["2", "3", "4", "5", "6", "7", "8"],
   ],
+  "2C1": ["Intervalles écrits : sixtes, septièmes", ["6m", "6M", "7m", "7M"]],
+  "2C2": ["Quartes et quintes écrites, justes ou non", ["4A", "5d", "4J", "5J"]],
+  "2C3": ["Accords écrits : majeur, mineur, diminué", ["accM", "accm", "accd"]],
+  "2C4": ["Accords écrits : renversements", ["inv5", "inv6", "inv64"]],
 };
 
 const specs = (
@@ -322,6 +572,10 @@ const GROUPS: Record<LevelId, string> = {
   "1C2": "Groupes de notes avec tierces",
   "1C3": "Groupes de notes avec quintes",
   "1C4": "Groupes de notes avec quartes et octaves",
+  "2C1": "Groupes de notes avec sixtes",
+  "2C2": "Groupes de notes en quatre clés",
+  "2C3": "Longs groupes de notes en quatre clés",
+  "2C4": "Longs groupes de notes en cinq clés",
 };
 
 const melodySkill = (
@@ -335,16 +589,56 @@ const melodySkill = (
   family,
   title,
   deck: DECK.melody,
-  items: ["sol", "fa"].map((clef) => `${exercise}|${level}|${clef}`),
+  // Tunes to listen to stay in the two usual clefs.
+  items: (exercise === "groupe" ? clefsOf(level) : ["sol", "fa"]).map(
+    (clef) => `${exercise}|${level}|${clef}`,
+  ),
   sound: exercise !== "groupe",
+});
+
+// Major keys to transpose a tune in Do majeur to: "transpose|<level>|<root>".
+const TRANSPOSE: Partial<Record<LevelId, string[]>> = {
+  "2C3": ["Ré", "Fa", "Sol", "Si♭"],
+  "2C4": ["La", "Mi♭"],
+};
+const transposeSkill = (level: LevelId): Skill => ({
+  id: `${level}-transpose`,
+  level,
+  family: "reading",
+  title: "Transposer une mélodie",
+  deck: DECK.melody,
+  items: (TRANSPOSE[level] ?? []).map((root) => `transpose|${level}|${root}`),
+});
+
+// --- Scales of the keys of cycle 2, on the instrument ---
+const SCALES: Partial<Record<LevelId, string>> = {
+  "2C1": "Gammes à trois altérations",
+  "2C2": "Gammes à quatre altérations",
+  "2C3": "Gammes à cinq altérations",
+  "2C4": "Gammes à six et sept altérations",
+};
+const scaleSkill = (level: LevelId): Skill => ({
+  id: `${level}-scales`,
+  level,
+  family: "instrument",
+  title: SCALES[level] ?? "",
+  deck: DECK.scales,
+  items: SCALES[level]
+    ? KEYS[level].flatMap(({ root, type }) =>
+        type === "major"
+          ? // The scales tool has always saved La♭ majeur as Sol#.
+            [scaleCardId(root.replace("La♭", "Sol#"), type)]
+          : [scaleCardId(root, type), scaleCardId(root, "minor_melodic")],
+      )
+    : [],
 });
 
 // --- Fingerings, in the range of the treble clef for the level ---
 function fingeringSkill(level: LevelId, instrument: InstrumentConfig): Skill {
   const within = (l: LevelId) =>
     instrument.notes.filter((note) => {
-      // The last level takes what lies beyond the staff's range.
-      if (l === LEVEL_IDS[LEVEL_IDS.length - 1]) return true;
+      // The end of cycle 1 takes what lies beyond the staff's range.
+      if (READING[l].sol === END_OF_CYCLE_1.sol) return true;
       const semitone = noteSemitone(note);
       const [low, high] = READING[l].sol;
       return (
@@ -398,6 +692,7 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
     ...readingSkills(level),
     melodySkill(level, "reading", GROUPS[level], "groupe"),
     ...specs(level, "reading", DECK.written, [WRITTEN[level]]),
+    transposeSkill(level),
     ...specs(level, "rhythm", DECK.rhythm, RHYTHM[level], true),
     ...(level === "1C1"
       ? specs(
@@ -419,6 +714,7 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
     ...keySkills(level),
     ...vocabularySkills(level),
     fingeringSkill(level, instrument),
+    scaleSkill(level),
   ]).filter((skill) => skill.items.length > 0);
   return [...skills, ...freeSkills(skills)];
 }

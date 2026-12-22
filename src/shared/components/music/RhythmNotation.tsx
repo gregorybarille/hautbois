@@ -24,9 +24,10 @@ const MISS_COLOR = "#ef4444";
 const Rest = ({ x, value, color }: { x: number; value: number; color: string }) => {
   if (value === 2)
     return <rect x={x - 7} y={STAFF_Y - 6} width={14} height={6} fill={color} />;
-  if (value === 0.5)
+  if (value === 0.5 || value === 0.25)
     return (
       <g>
+        {value === 0.25 && <circle cx={x} cy={STAFF_Y} r={3} fill={color} />}
         <circle cx={x + 3} cy={STAFF_Y - 8} r={3} fill={color} />
         <path
           d={`M ${x + 3} ${STAFF_Y - 8} C ${x + 9} ${STAFF_Y - 4}, ${x + 6} ${STAFF_Y + 4}, ${x - 3} ${STAFF_Y + 6}`}
@@ -91,7 +92,7 @@ export const RhythmNotation = ({
 }: RhythmNotationProps) => {
   const staffColor = darkMode ? "#64748b" : "#334155";
   const noteColor = darkMode ? "#e2e8f0" : "#1e293b";
-  // Both bars have the same width: 4 beats, or 2 longer ones.
+  // Every bar has the same width, whatever its number of beats.
   const beatWidth = 384 / pattern.beats;
   const width = START + pattern.beats * beatWidth + END;
   const xOf = (beat: number) => {
@@ -117,10 +118,12 @@ export const RhythmNotation = ({
   );
 
   const renderCell = ({ cell, beat }: RhythmPattern["cells"][number]) => {
-    const notes = cellNotes(cell).map(({ value, at }) => ({
-      value,
+    const notes = cellNotes(cell).map(({ value, at }, i) => ({
+      value: cell.tuplet?.written ?? value,
       onset: beat + at,
-      x: xOf(beat + at),
+      x: cell.tuplet
+        ? xOf(beat) + (i * cellBeats(cell) * beatWidth) / cell.tuplet.count
+        : xOf(beat + at),
     }));
     const short = (i: number) => notes[i]?.value > 0 && notes[i].value < 1;
     // Notes are beamed within one beat only.
@@ -129,6 +132,7 @@ export const RhythmNotation = ({
       short(i + 1) &&
       Math.floor(notes[i].onset + 1e-6) === Math.floor(notes[i + 1].onset + 1e-6);
     const sixteenth = (i: number) => notes[i]?.value === 0.25;
+    const tupletX = (notes[0].x + notes[notes.length - 1].x) / 2 + 6;
 
     return (
       <g key={beat}>
@@ -151,18 +155,24 @@ export const RhythmNotation = ({
               <Note x={x} value={value} color={colorFor(onset)} />
               {joined(i) && beam(x + 5, notes[i + 1].x + 7, BEAM_Y)}
               {sixteenth(i) &&
-                (sixteenth(i + 1)
+                (joined(i) && sixteenth(i + 1)
                   ? beam(x + 5, notes[i + 1].x + 7, BEAM_Y + 7)
-                  : !sixteenth(i - 1) && beam(x - 6, x + 7, BEAM_Y + 7))}
-              {short(i) && !joined(i - 1) && !joined(i) && (
-                <path
-                  d={`M ${x + 6} ${BEAM_Y} C ${x + 20} ${BEAM_Y + 3}, ${x + 19} ${BEAM_Y + 15}, ${x + 8} ${BEAM_Y + 21}`}
-                  fill="none"
-                  stroke={colorFor(onset)}
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                />
-              )}
+                  : joined(i - 1)
+                    ? !sixteenth(i - 1) && beam(x - 6, x + 7, BEAM_Y + 7)
+                    : joined(i) && beam(x + 5, x + 18, BEAM_Y + 7))}
+              {short(i) &&
+                !joined(i - 1) &&
+                !joined(i) &&
+                (sixteenth(i) ? [0, 8] : [0]).map((dy) => (
+                  <path
+                    key={dy}
+                    d={`M ${x + 6} ${BEAM_Y + dy} C ${x + 20} ${BEAM_Y + dy + 3}, ${x + 19} ${BEAM_Y + dy + 15}, ${x + 8} ${BEAM_Y + dy + 21}`}
+                    fill="none"
+                    stroke={colorFor(onset)}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                ))}
             </g>
           ),
         )}
@@ -174,16 +184,23 @@ export const RhythmNotation = ({
             strokeWidth={2}
           />
         )}
-        {cell.id === "triplet" && (
+        {cell.tuplet && !joined(0) && (
+          <path
+            d={`M ${notes[0].x} ${BEAM_Y - 4} v -6 H ${tupletX - 10} M ${tupletX + 10} ${BEAM_Y - 10} H ${notes[notes.length - 1].x + 12} v 6`}
+            fill="none"
+            stroke={noteColor}
+          />
+        )}
+        {cell.tuplet && (
           <text
-            x={notes[1].x + 6}
-            y={BEAM_Y - 8}
+            x={tupletX}
+            y={BEAM_Y - (joined(0) ? 8 : 5)}
             fontSize={14}
             fontStyle="italic"
             textAnchor="middle"
             fill={noteColor}
           >
-            3
+            {cell.tuplet.count}
           </text>
         )}
       </g>
@@ -206,7 +223,7 @@ export const RhythmNotation = ({
           opacity={0.12}
         />
       )}
-      {(pattern.ternary ? ["6", "8"] : ["4", "4"]).map((digit, i) => (
+      {(pattern.ternary ? [pattern.beats * 3, 8] : [pattern.beats, 4]).map((digit, i) => (
         <text
           key={i}
           x={20}

@@ -2,6 +2,8 @@
 import i18n from "@/shared/i18n/config";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as synth from "@/shared/audio/synth";
+import { noteSemitone } from "@/shared/music/notes";
+import { cellBeats } from "@/shared/music/rhythm";
 import { semitoneToFrequency } from "@/shared/music/theory";
 import { INSTRUMENTS } from "@/shared/instruments";
 import { Deck, saveDeck } from "@/shared/srs/scheduler";
@@ -71,6 +73,22 @@ test.each([
   ["dominante|mi mineur", "Si"],
   ["accord|ré mineur", "Ré – Fa – La"],
   ["accordDominante|sol mineur", "Ré – Fa# – La"],
+  ["armure|La majeur", "3 dièses : Fa#, Do#, Sol#"],
+  ["armure|do mineur", "3 bémols : Si♭, Mi♭, La♭"],
+  ["armure|fa mineur", "4 bémols : Si♭, Mi♭, La♭, Ré♭"],
+  ["armure|sol# mineur", "5 dièses : Fa#, Do#, Sol#, Ré#, La#"],
+  ["armure|Sol♭ majeur", "6 bémols : Si♭, Mi♭, La♭, Ré♭, Sol♭, Do♭"],
+  ["armure|la# mineur", "7 dièses : Fa#, Do#, Sol#, Ré#, La#, Mi#, Si#"],
+  ["armure|la♭ mineur", "7 bémols : Si♭, Mi♭, La♭, Ré♭, Sol♭, Do♭, Fa♭"],
+  ["relative|Mi♭ majeur", "do mineur"],
+  ["relative|do# mineur", "Mi majeur"],
+  ["relative|Ré♭ majeur", "si♭ mineur"],
+  ["relative|Do♭ majeur", "la♭ mineur"],
+  ["sensible|fa# mineur", "Mi#"],
+  ["accordDominante|fa mineur", "Do – Mi – Sol"],
+  ["accordSeptieme|Si majeur", "Fa# – La# – Do# – Mi"],
+  ["accordSeptieme|sol# mineur", "Ré# – Fa## – La# – Do#"],
+  ["accordSeptieme|si♭ mineur", "Fa – La – Do – Mi♭"],
 ])("%s: %s", (item, expected) => expect(answerTo(item)).toBe(expected));
 
 test("terms that are nearly synonyms are never offered together", () => {
@@ -143,7 +161,7 @@ test("every level has something in every family", () => {
 test("every fingering of every instrument is taught at some level", () => {
   for (const instrument of Object.values(INSTRUMENTS)) {
     const taught = skillsFor(instrument)
-      .filter((s) => s.level && s.family === "instrument")
+      .filter((s) => s.level && s.deck.startsWith("srs2-fingerings"))
       .flatMap((s) => s.items);
     expect([...taught].sort()).toEqual([...instrument.notes].sort());
   }
@@ -178,4 +196,112 @@ test("the melody played cannot be guessed from its shape", () => {
     if (stepwise(played.label)) guessed++;
   }
   expect(guessed).toBeLessThan(300);
+});
+
+test("each C clef is taught once, on and just around the staff", () => {
+  const items = (id: string) => skills.find((s) => s.id === id)?.items;
+  expect(items("2C1-ut3")![0]).toBe("ut3|Ré Grave");
+  expect(items("2C1-ut3")!.slice(-1)[0]).toBe("ut3|Si");
+  expect(items("2C2-ut4")![0]).toBe("ut4|Si Contre-grave");
+  expect(items("2C2-ut4")!.slice(-1)[0]).toBe("ut4|Sol");
+  expect(items("2C4-ut1")![0]).toBe("ut1|La Grave");
+  expect(items("2C4-ut1")!.slice(-1)[0]).toBe("ut1|Fa Aigu");
+  expect(items("2C1-sol")).toBeUndefined();
+  expect(items("2C2-ut3")).toBeUndefined();
+  expect(question("ut3|Do").staff).toEqual({ notes: ["Do"], clef: "ut3" });
+  expect(question("fa|Do").answer).toBe("Do");
+});
+
+test("the scales of cycle 2 use each letter once", () => {
+  const scales = skills.filter((s) => s.level && s.deck === "srs2-scales");
+  for (const item of scales.flatMap((s) => s.items)) {
+    const letters = question(item).staff!.notes.map((n) => n.match(/^[^#♭ ]+/)![0]);
+    expect(new Set(letters).size, item).toBe(7);
+    expect(letters[7], item).toBe(letters[0]);
+  }
+  expect(question("Sol#|major").text).toBe("La♭ Majeure");
+});
+
+test("a transposed tune keeps its intervals", () => {
+  for (const root of ["Ré", "Fa", "Sol", "Si♭", "La", "Mi♭"]) {
+    const level = ["La", "Mi♭"].includes(root) ? "2C4" : "2C3";
+    for (let i = 0; i < 30; i++) {
+      const { staff, result, sequence } = question(`transpose|${level}|${root}`);
+      const altered = (note: string) => {
+        const base = note.replace(/ .*/, "");
+        const sign = result!.staff.signature!.find((s) => s.startsWith(base));
+        return noteSemitone(sign ? note.replace(base, sign) : note)!;
+      };
+      const shifts = staff!.notes.map((n, j) => altered(result!.staff.notes[j]) - noteSemitone(n)!);
+      expect(new Set(shifts).size, root).toBe(1);
+      expect((shifts[0] + 12) % 12).toBe(noteSemitone(root)! % 12);
+      expect(sequence!.expected).toEqual(result!.staff.notes.map((n) => n.replace(/ .*/, "")));
+    }
+  }
+});
+
+test("an exercise in a metre fills a bar of that metre", () => {
+  const beats = { "2/4": 2, "3/4": 3, "5/4": 5, "9/8": 3, "12/8": 4 };
+  for (const [metre, count] of Object.entries(beats))
+    for (let i = 0; i < 30; i++) {
+      const { pattern } = question(`metre:${metre.replace("/", "-")}`);
+      expect(pattern).toMatchObject({ beats: count, ternary: metre.endsWith("8") });
+      const last = pattern!.cells.slice(-1)[0];
+      expect(last.beat + cellBeats(last.cell)).toBe(count);
+      expect(pattern!.onsets.length).toBeGreaterThan(1);
+    }
+});
+
+test("the new cadences end on the right chords", () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  const lastBasses = (item: string) => {
+    question(item).play!();
+    return (play.mock.lastCall![0] as number[][])
+      .slice(-2)
+      .map((c) => Math.round(12 * Math.log2(Math.min(...c) / semitoneToFrequency(-9)) + 24) % 12);
+  };
+  expect(lastBasses("cadence:plagale")).toEqual([5, 0]);
+  expect(lastBasses("cadence:rompue")).toEqual([7, 9]);
+  vi.restoreAllMocks();
+});
+
+test("a term is asked among others of its topic", () => {
+  for (let i = 0; i < 20; i++)
+    for (const { label } of question("Baroque").options) expect(label).toMatch(/siècle|environ/);
+});
+
+test("a skill can be opened from its address", () => {
+  // App.tsx splits "#session/<skill>" on the slash.
+  for (const skill of skills) expect(skill.id).not.toContain("/");
+});
+
+test("altered intervals and chords are drawn on several notes, and none alone", () => {
+  const drawn = (id: string) =>
+    new Set(Array.from({ length: 200 }, () => question(id).staff!.notes.join()));
+  for (const id of ["4A", "5d", "accd"]) expect(drawn(id).size, id).toBeGreaterThan(2);
+  // An accidental must not give the answer away.
+  for (const id of ["4J", "5J", "accM", "accm"])
+    expect([...drawn(id)].some((notes) => /[#♭]/.test(notes)), id).toBe(true);
+  const sizes: Record<string, number[]> = {
+    "4J": [5], "5J": [7], "4A": [6], "5d": [6], accM: [4, 7], accm: [3, 7], accd: [3, 6],
+  };
+  for (const [id, expected] of Object.entries(sizes))
+    for (const notes of drawn(id)) {
+      const [low, ...above] = notes.split(",").map((n) => noteSemitone(n)!);
+      expect(above.map((n) => n - low), notes).toEqual(expected);
+      const letters = notes.split(",").map((n) => "DRMFSL".indexOf(n[0]) + (n.startsWith("Si") ? 2 : 0));
+      const steps = letters.slice(1).map((l) => (l - letters[0] + 7) % 7);
+      const written = { "4": [3], "5": [4], a: [2, 4] }[id[0]];
+      expect(steps, notes).toEqual(written);
+    }
+});
+
+test("no answer repeats a word of its term", () => {
+  for (const skill of skills.filter((s) => s.level?.startsWith("2") && s.family === "vocabulary"))
+    for (const item of skill.items) {
+      const { answerLabel } = question(item);
+      for (const word of item.toLowerCase().match(/[a-zà-ÿ]{5,}/g) ?? [])
+        expect(answerLabel.toLowerCase(), item).not.toContain(word);
+    }
 });

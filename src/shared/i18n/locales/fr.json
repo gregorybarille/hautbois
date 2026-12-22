@@ -112,7 +112,17 @@
       "tiedQuarters": "Deux noires liées",
       "tiedQuarterEighths": "Noire liée à deux croches",
       "tiedEighths": "Croches liées",
-      "tTied": "6/8 : noire pointée liée à trois croches"
+      "tTied": "6/8 : noire pointée liée à trois croches",
+      "syncopette": "Syncopette",
+      "reverseDotted": "Double-croche pointée",
+      "quarterTriplet": "Triolet de noires",
+      "sixteenthRest": "Quart de soupir, trois doubles",
+      "offSixteenths": "Contretemps de doubles",
+      "tiedSixteenths": "Doubles-croches liées",
+      "tEighthTwoSixteenths": "6/8 : croche, deux doubles, croche",
+      "tQuarterTwoSixteenths": "6/8 : noire, deux doubles",
+      "tEighthQuarter": "6/8 : croche-noire",
+      "tDuplet": "6/8 : duolet"
     },
     "tempo": "Tempo",
     "tapHere": "TAP",
@@ -173,10 +183,14 @@
     "start": "C'est parti"
   },
   "levels": {
-    "1C1": "1re année",
-    "1C2": "2e année",
-    "1C3": "3e année",
-    "1C4": "4e année"
+    "1C1": "Cycle 1, 1re année",
+    "1C2": "Cycle 1, 2e année",
+    "1C3": "Cycle 1, 3e année",
+    "1C4": "Cycle 1, 4e année",
+    "2C1": "Cycle 2, 1re année",
+    "2C2": "Cycle 2, 2e année",
+    "2C3": "Cycle 2, 3e année",
+    "2C4": "Cycle 2, 4e année"
   },
   "families": {
     "reading": "Lecture",
@@ -189,7 +203,7 @@
   "settings": {
     "instrument": "Votre instrument",
     "level": "Votre année de formation musicale",
-    "levelHint": "Premier cycle du conservatoire. Vous débutez ? Choisissez la 1re année. Vous pourrez changer à tout moment.",
+    "levelHint": "Les deux premiers cycles du conservatoire. Vous débutez ? Choisissez la 1re année du cycle 1. Vous pourrez changer à tout moment.",
     "theme": "Thème clair ou sombre",
     "data": "Vos progrès sont enregistrés sur cet appareil uniquement."
   },
@@ -243,6 +257,7 @@
     "yourNotes": "Vos notes",
     "erase": "Effacer la dernière note",
     "check": "Valider",
-    "hearWritten": "Ce qui est écrit"
+    "hearWritten": "Ce qui est écrit",
+    "hearTransposed": "Version transposée"
   }
 }

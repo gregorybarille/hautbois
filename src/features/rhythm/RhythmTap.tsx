@@ -64,6 +64,7 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
         taps.current.map((tap) => tap - recordStart.current - latency),
         beatMs,
         pattern.beats,
+        pattern.toleranceMs,
       );
       setResult(scored);
       onResult(scored);

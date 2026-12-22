@@ -116,6 +116,13 @@ export function parseNote(name: string): ParsedNote | null {
   return { base: rest as NoteBase, accidental, register };
 }
 
+// The note as it sounds under a key signature ("Mi" with Mi♭ at the key: "Mi♭").
+export function withSignature(note: string, signature: string[]): string {
+  const base = parseNote(note)?.base;
+  const altered = signature.find((name) => parseNote(name)!.base === base);
+  return altered && base ? note.replace(base, altered) : note;
+}
+
 // Treble-staff step for a note name (see BASE_STEPS). Accidentals share the
 // position of their natural. Returns null for unknown names.
 export function noteStep(name: string): number | null {

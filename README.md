@@ -2,7 +2,7 @@
 
 A French-first music practice suite for instrumentalists: sight-reading and
 note-naming flashcards, a fingering guide, scales/arpeggios, ear training,
-rhythm tapping, and a short daily session that follows the first cycle of
+rhythm tapping, and a short daily session that follows the first two cycles of
 French formation musicale. Everything runs client-side — no account, no server, no backend.
 
 The repository is still named `hautbois` (the app started as an oboe-only
@@ -84,7 +84,7 @@ first-launch questions.
 
 ### Curriculum (`shared/curriculum/`)
 
-- **`curriculum.ts`**: cycle 1 of French formation musicale (1C1 to 1C4) as
+- **`curriculum.ts`**: cycles 1 and 2 of French formation musicale (1C1 to 2C4) as
   data. A `Skill` has a level, a family and a list of card ids. A card belongs
   to one skill only.
 - **`question.ts`**: `buildQuestion` turns a card into a multiple choice, a
@@ -268,7 +268,7 @@ below) and no login, so data is per-browser/per-device.
 | Key                                | Holds                                             |
 | ------------------------------------ | -------------------------------------------------- |
 | `hautbois-instrument`                | Selected `InstrumentId`                             |
-| `hautbois-level` | Selected `LevelId` (`1C1` to `1C4`) |
+| `hautbois-level` | Selected `LevelId` (`1C1` to `2C4`) |
 | `hautbois-theme`                      | `"light" \| "dark"`                                  |
 | `hautbois-progress`                    | Practice session log (`Session[]`, capped at 10,000)     |
 | `srs2-notes`                             | SRS deck for note-naming                               |
