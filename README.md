@@ -22,7 +22,7 @@ Live app: https://gregorybarille.github.io/hautbois/
 
 ## Getting started
 
-Requires Node.js 20.19+, 22.13+ or 24+.
+Requires Node.js 22.22+ or 24.15+.
 
 ```bash
 npm install
