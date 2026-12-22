@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { RHYTHM_CELL_TYPE_IDS, cellPassed, generatePattern, scoreTaps } from "./rhythm";
+import {
+  CELLS_BY_ID,
+  RHYTHM_CELL_TYPE_IDS,
+  cellBeats,
+  cellPassed,
+  cellSounds,
+  generatePattern,
+  scoreTaps,
+} from "./rhythm";
 
 const BEAT = 750; // 80 BPM
 const ONSETS = [0, 1, 1.25, 1.5, 1.75, 2, 3, 3.75];
@@ -112,4 +120,36 @@ test("a half rest never crosses the middle of the bar", () => {
     ])
       for (const { cell, beat } of pattern.cells)
         if (cell.id === "halfRest") expect(beat % 2).toBe(0);
+});
+
+test("a tied note is held, not tapped again", () => {
+  expect(cellSounds(CELLS_BY_ID.tiedEighths)).toEqual([
+    { at: 0, length: 0.5 },
+    { at: 0.5, length: 1 },
+    { at: 1.5, length: 0.5 },
+  ]);
+  expect(cellSounds(CELLS_BY_ID.tTied).map((n) => n.at)).toEqual([0, 4 / 3, 5 / 3]);
+});
+
+test.each([
+  [["quarter", "rest", "eighths", "eighths"], "rest", 1],
+  [["quarter", "tiedQuarterEighths", "eighths"], "tiedQuarterEighths", 2],
+  [["quarter", "eighths", "tiedEighths"], "tiedEighths", 3],
+  [["quarter", "quarter", "offbeat", "quarter"], "offbeat", 2],
+])("%s: striking the silent spot of %s fails, even with a note missed", (ids, id, silent) => {
+  let beat = 0;
+  const cells = ids.map((cellId) => {
+    const placed = { cell: CELLS_BY_ID[cellId], beat };
+    beat += cellBeats(placed.cell);
+    return placed;
+  });
+  const onsets = cells.flatMap(({ cell, beat }) =>
+    cellSounds(cell).map(({ at }) => beat + at),
+  );
+  const pattern = { cells, onsets, beats: 4, ternary: false };
+  const passed = (beats: number[]) =>
+    cellPassed(pattern, id, scoreTaps(onsets, beats.map((b) => b * 1000), 1000));
+  expect(passed(onsets)).toBe(true);
+  expect(passed([...onsets.slice(1), silent])).toBe(false);
+  expect(passed([...onsets.slice(1), silent - 0.03])).toBe(false);
 });

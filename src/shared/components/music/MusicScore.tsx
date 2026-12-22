@@ -10,7 +10,7 @@ interface MusicScoreProps {
   // Position to keep in view, for staves where a note can appear twice.
   // Defaults to the position of activeNote.
   activeIndex?: number;
-  onNoteClick?: (note: string) => void;
+  onNoteClick?: (note: string, index: number) => void;
   darkMode?: boolean;
   // Per-note color override (e.g. quiz status); wins over activeNote color.
   noteColor?: (note: string, index: number) => string | undefined;
@@ -101,9 +101,8 @@ export const MusicScore = ({
         style={{ width: "100%", overflowX: "auto", scrollBehavior: "smooth" }}
       >
       <svg
-        width={width}
-        height={height}
-        style={{ display: "block", margin: "0 auto" }}
+        // As a style: inside a button, a class would shrink it to icon size.
+        style={{ display: "block", margin: "0 auto", width, height }}
       >
         {renderStaffLines()}
 
@@ -193,11 +192,11 @@ export const MusicScore = ({
                 "aria-label": noteName,
                 "aria-pressed": index === activeIndex,
                 style: { cursor: "pointer" },
-                onClick: () => onNoteClick(noteName),
+                onClick: () => onNoteClick(noteName, index),
                 onKeyDown: (e: KeyboardEvent) => {
                   if (e.key !== "Enter" && e.key !== " ") return;
                   e.preventDefault();
-                  onNoteClick(noteName);
+                  onNoteClick(noteName, index);
                 },
               })}
             >

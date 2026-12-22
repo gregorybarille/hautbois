@@ -88,7 +88,8 @@ first-launch questions.
   data. A `Skill` has a level, a family and a list of card ids. A card belongs
   to one skill only.
 - **`question.ts`**: `buildQuestion` turns a card into a multiple choice, a
-  self-graded recall or a rhythm to tap.
+  self-graded recall, a rhythm to tap, notes to name or a wrong note to find.
+- **`melody.ts`**: draws the short tunes, within the range and leaps of a level.
 - **`session.ts`**: `planDay` takes up to 12 due cards, then up to 3 new cards
   from each of the 2 families furthest behind at the student's level. New cards
   are shown before they are asked, and mistakes come back at the end. A card is
@@ -273,7 +274,7 @@ below) and no login, so data is per-browser/per-device.
 | `srs2-notes`                             | SRS deck for note-naming                               |
 | `srs2-intervals`                          | SRS deck for ear-training intervals                     |
 | `srs2-scales`                               | SRS deck for scales/arpeggios                            |
-| `srs2-ear`, `srs2-written`, `srs2-rhythm`, `srs2-keys`, `srs2-vocabulary` | SRS decks of the curriculum |
+| `srs2-ear`, `srs2-written`, `srs2-rhythm`, `srs2-melody`, `srs2-keys`, `srs2-vocabulary` | SRS decks of the curriculum |
 | `srs2-fingerings-<instrumentId>`              | SRS deck for fingerings, one per instrument                |
 
 ## Deployment (GitHub Pages)

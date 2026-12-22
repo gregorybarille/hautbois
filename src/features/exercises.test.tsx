@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { RhythmNotation } from "@/shared/components/music/RhythmNotation";
 import { INSTRUMENTS } from "@/shared/instruments";
 import { currentStreak, loadHistory, recordSession } from "@/shared/progress/history";
+import { noteSemitone } from "@/shared/music/notes";
 import { CELLS_BY_ID } from "@/shared/music/rhythm";
 import { semitoneToFrequency } from "@/shared/music/theory";
 import { saveDeck } from "@/shared/srs/scheduler";
@@ -514,4 +515,63 @@ test("app: a damaged address still opens", async () => {
   show(<App />);
   expect(host.querySelector("h1")).toBeTruthy();
   window.location.hash = "";
+});
+
+const melodyCard = (item: string) =>
+  saveDeck("srs2-melody", {
+    [item]: { box: 1, due: 1, reps: 1, lapses: 0 },
+    [item.replace("|sol", "|fa")]: { box: 1, due: 2, reps: 1, lapses: 0 },
+  });
+const savedMelodies = () =>
+  Object.values(
+    JSON.parse(localStorage.getItem("srs2-melody")!) as Record<string, { box: number }>,
+  ).map(({ box }) => box);
+
+test("session: a dictation can be corrected, then is graded as a whole", () => {
+  vi.stubGlobal("AudioContext", class {});
+  vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  vi.spyOn(synth, "stopSequence").mockImplementation(() => {});
+  melodyCard("dictee|1C2|sol");
+  show(<Session {...sessionProps} level="1C2" skillId="1C2-dictee" />);
+  const slots = () => [...host.querySelectorAll("ol li")].map((li) => li.textContent);
+  const first = slots()[0]!;
+  expect(slots()).toEqual([first, "", "", ""]);
+  expect(host.querySelectorAll("ellipse")).toHaveLength(1);
+  for (const note of ["Do", "Do", "Fa"]) click(button(note));
+  click(button("Effacer la dernière note"));
+  expect(slots()).toEqual([first, "Do", "Do", ""]);
+  expect(button("Valider").disabled).toBe(true);
+  click(button("Do"));
+  click(button("Valider"));
+  expect(host.textContent).toContain("Raté");
+  expect(host.querySelectorAll("ellipse")).toHaveLength(4);
+  const staff = host.querySelector("ellipse")!.closest("svg")!;
+  expect(parseInt(staff.style.width)).toBeLessThanOrEqual(300); // fits a phone
+  expect(savedMelodies().sort()).toEqual([0, 1]);
+});
+
+test("session: the wrong note is found by tapping it on the staff", () => {
+  melodyCard("erreur|1C1|sol");
+  vi.stubGlobal("AudioContext", class {});
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  show(<Session {...sessionProps} skillId="1C1-erreur" />);
+  const played = play.mock.lastCall![0] as number[];
+  const names = [...host.querySelectorAll('[role="button"]')];
+  const written = names.map((n) =>
+    semitoneToFrequency(noteSemitone(n.getAttribute("aria-label")!)!),
+  );
+  // The first question may be in either clef: names tell the pitch in both.
+  const wrong = written.findIndex((f, i) => Math.abs(f - played[i]) > 0.01);
+  click(names[wrong]);
+  expect(host.textContent).toContain("Correct !");
+  expect(savedMelodies().sort()).toEqual([1, 2]);
+});
+
+test("session: after a mistake, the wrong note is also named in words", () => {
+  melodyCard("erreur|1C1|sol");
+  vi.stubGlobal("AudioContext", class {});
+  vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  show(<Session {...sessionProps} skillId="1C1-erreur" />);
+  click(host.querySelector('[role="button"]')!); // the first note is never wrong
+  expect(host.textContent).toMatch(/Fausse note : la [234]e/);
 });

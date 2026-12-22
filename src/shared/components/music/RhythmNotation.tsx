@@ -123,6 +123,11 @@ export const RhythmNotation = ({
       x: xOf(beat + at),
     }));
     const short = (i: number) => notes[i]?.value > 0 && notes[i].value < 1;
+    // Notes are beamed within one beat only.
+    const joined = (i: number) =>
+      short(i) &&
+      short(i + 1) &&
+      Math.floor(notes[i].onset + 1e-6) === Math.floor(notes[i + 1].onset + 1e-6);
     const sixteenth = (i: number) => notes[i]?.value === 0.25;
 
     return (
@@ -144,12 +149,12 @@ export const RhythmNotation = ({
           ) : (
             <g key={i}>
               <Note x={x} value={value} color={colorFor(onset)} />
-              {short(i) && short(i + 1) && beam(x + 5, notes[i + 1].x + 7, BEAM_Y)}
+              {joined(i) && beam(x + 5, notes[i + 1].x + 7, BEAM_Y)}
               {sixteenth(i) &&
                 (sixteenth(i + 1)
                   ? beam(x + 5, notes[i + 1].x + 7, BEAM_Y + 7)
                   : !sixteenth(i - 1) && beam(x - 6, x + 7, BEAM_Y + 7))}
-              {short(i) && !short(i - 1) && !short(i + 1) && (
+              {short(i) && !joined(i - 1) && !joined(i) && (
                 <path
                   d={`M ${x + 6} ${BEAM_Y} C ${x + 20} ${BEAM_Y + 3}, ${x + 19} ${BEAM_Y + 15}, ${x + 8} ${BEAM_Y + 21}`}
                   fill="none"
@@ -160,6 +165,14 @@ export const RhythmNotation = ({
               )}
             </g>
           ),
+        )}
+        {cell.tie !== undefined && (
+          <path
+            d={`M ${notes[cell.tie].x} ${STAFF_Y + 9} Q ${(notes[cell.tie].x + notes[cell.tie + 1].x) / 2} ${STAFF_Y + 22} ${notes[cell.tie + 1].x} ${STAFF_Y + 9}`}
+            fill="none"
+            stroke={noteColor}
+            strokeWidth={2}
+          />
         )}
         {cell.id === "triplet" && (
           <text
