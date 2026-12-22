@@ -142,6 +142,7 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
   useEffect(() => {
     if (phase !== "playing" && phase !== "countin") return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement && e.target.type === "search") return;
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) tap();
@@ -164,7 +165,7 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
 
   return (
     <>
-      <div className="rounded-2xl border border-border bg-slate-50 p-2 dark:bg-slate-900">
+      <div className="rounded-2xl border border-border bg-card p-2 dark:bg-slate-900">
         <RhythmNotation
           pattern={pattern}
           activeBeat={activeBeat}

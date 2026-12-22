@@ -41,6 +41,10 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-primary-strong: var(--primary-strong);
+    --color-tint: var(--tint);
+    --color-tone: var(--tone);
+    --shadow-box: var(--shadow-box);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
@@ -57,46 +61,51 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
+    /* The primary colour as text or thin lines: the plain one is too light. */
+    --primary-strong: oklch(0.52 0.16 325);
+    --shadow-box: 0 8px 16px -4px oklch(0.3 0.05 310 / 12%), 0 1px 2px oklch(0.3 0.05 310 / 8%);
+    --background: oklch(0.984 0.007 325);
     --foreground: oklch(0.129 0.042 264.695);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.129 0.042 264.695);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.129 0.042 264.695);
-    --primary: oklch(0.208 0.042 265.755);
-    --primary-foreground: oklch(0.984 0.003 247.858);
-    --secondary: oklch(0.968 0.007 247.896);
-    --secondary-foreground: oklch(0.208 0.042 265.755);
-    --muted: oklch(0.968 0.007 247.896);
-    --muted-foreground: oklch(0.554 0.046 257.417);
-    --accent: oklch(0.968 0.007 247.896);
-    --accent-foreground: oklch(0.208 0.042 265.755);
+    --primary: oklch(0.583 0.165 325);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.95 0.03 325);
+    --secondary-foreground: oklch(0.43 0.16 325);
+    --muted: oklch(0.955 0.012 320);
+    --muted-foreground: oklch(0.5 0.035 300);
+    --accent: oklch(0.95 0.03 325);
+    --accent-foreground: oklch(0.43 0.16 325);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.929 0.013 255.508);
-    --input: oklch(0.929 0.013 255.508);
-    --ring: oklch(0.704 0.04 256.788);
+    --border: oklch(0.918 0.014 320);
+    --input: oklch(0.87 0.024 320);
+    --ring: oklch(0.62 0.15 325);
     --radius: 0.625rem;
 }
 
 .dark {
-    --background: oklch(0.129 0.042 264.695);
+    --primary-strong: oklch(0.8 0.14 325);
+    --shadow-box: 0 8px 16px -4px oklch(0 0 0 / 40%);
+    --background: oklch(0.18 0.028 290);
     --foreground: oklch(0.984 0.003 247.858);
-    --card: oklch(0.208 0.042 265.755);
+    --card: oklch(0.235 0.036 290);
     --card-foreground: oklch(0.984 0.003 247.858);
-    --popover: oklch(0.208 0.042 265.755);
+    --popover: oklch(0.235 0.036 290);
     --popover-foreground: oklch(0.984 0.003 247.858);
-    --primary: oklch(0.929 0.013 255.508);
-    --primary-foreground: oklch(0.208 0.042 265.755);
-    --secondary: oklch(0.279 0.041 260.031);
-    --secondary-foreground: oklch(0.984 0.003 247.858);
-    --muted: oklch(0.279 0.041 260.031);
+    --primary: oklch(0.583 0.165 325);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.33 0.08 320);
+    --secondary-foreground: oklch(0.9 0.06 325);
+    --muted: oklch(0.29 0.04 290);
     --muted-foreground: oklch(0.704 0.04 256.788);
-    --accent: oklch(0.279 0.041 260.031);
-    --accent-foreground: oklch(0.984 0.003 247.858);
+    --accent: oklch(0.33 0.08 320);
+    --accent-foreground: oklch(0.9 0.06 325);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.551 0.027 264.364);
+    --ring: oklch(0.7 0.18 325);
 }
 
 @layer base {
@@ -110,3 +119,19 @@
     @apply font-sans;
     }
 }
+
+/* A colour for each family of skills: `tint` behind, `tone` for text on it. */
+[data-tone] {
+  --tint: oklch(0.94 0.05 var(--hue));
+  --tone: oklch(0.47 0.15 var(--hue));
+}
+.dark [data-tone] {
+  --tint: oklch(0.34 0.08 var(--hue));
+  --tone: oklch(0.87 0.09 var(--hue));
+}
+[data-tone="reading"] { --hue: 255; }
+[data-tone="rhythm"] { --hue: 65; }
+[data-tone="ear"] { --hue: 290; }
+[data-tone="keys"] { --hue: 178; }
+[data-tone="vocabulary"] { --hue: 105; }
+[data-tone="instrument"] { --hue: 215; }

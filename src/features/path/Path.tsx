@@ -39,7 +39,7 @@ export const Path = ({ instrument, level, onLevelChange, onPractise }: PathProps
           <details
             key={`${id}-${id === level}`}
             open={id === level}
-            className="group rounded-2xl border border-border bg-card"
+            className="group rounded-2xl border border-border bg-card shadow-box"
           >
             <summary className="flex cursor-pointer list-none flex-col gap-3 p-5 [&::-webkit-details-marker]:hidden">
               <span className="flex items-center gap-2">
@@ -69,7 +69,10 @@ export const Path = ({ instrument, level, onLevelChange, onPractise }: PathProps
               )}
               {FAMILY_IDS.map((family) => (
                 <section key={family}>
-                  <h2 className="px-2 pb-1 text-sm font-semibold text-muted-foreground">
+                  <h2
+                    data-tone={family}
+                    className="mx-2 mb-1 w-fit rounded-full bg-tint px-3 py-1 text-sm font-semibold text-tone"
+                  >
                     {t(`families.${family}`)}
                   </h2>
                   {ofLevel
@@ -101,7 +104,7 @@ const SkillRow = ({
     <button
       type="button"
       onClick={() => onPractise(skill.id)}
-      className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <span className="flex-1 font-medium">{skill.title}</span>
       <span

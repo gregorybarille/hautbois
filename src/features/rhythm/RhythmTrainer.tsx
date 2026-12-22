@@ -3,18 +3,22 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Chips, Customize } from "@/shared/components/Customize";
+import { ChoiceList, Customize } from "@/shared/components/Customize";
 import { useLocalStorage } from "@/shared/hooks/useLocalStorage";
 import { isAudioSupported } from "@/shared/audio/synth";
 import { recordSession } from "@/shared/progress/history";
 import {
   CELLS_BY_ID,
   DEFAULT_CELL_IDS,
-  RHYTHM_CELL_TYPES,
+  RHYTHM_GROUPS,
   TapScore,
   generatePattern,
 } from "@/shared/music/rhythm";
 import { RhythmTap } from "./RhythmTap";
+
+// "6/8 : noire pointée" is under a 6/8 title already.
+const cellName = (label: string) =>
+  label.replace(/^6\/8 : (.)/, (_, first: string) => first.toUpperCase());
 
 export const RhythmTrainer = () => {
   const { t } = useTranslation();
@@ -73,9 +77,12 @@ export const RhythmTrainer = () => {
             className="h-6 w-full cursor-pointer accent-primary"
           />
         </label>
-        <Chips
+        <ChoiceList
           label={t("rhythm.selectTypes")}
-          options={RHYTHM_CELL_TYPES.map((c) => ({ id: c.id, label: t(c.labelKey) }))}
+          groups={RHYTHM_GROUPS.map(({ id, cells }) => ({
+            label: t(`rhythm.groups.${id}`),
+            options: cells.map((cell) => ({ id: cell, label: cellName(t(CELLS_BY_ID[cell].labelKey)) })),
+          }))}
           active={activeIds}
           onChange={(ids) => {
             setEnabledIds(ids);

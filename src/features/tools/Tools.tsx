@@ -1,25 +1,26 @@
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Drum, Ear, FileText, HandMetal, ListMusic, LucideIcon, Music, Timer } from "lucide-react";
 import { View } from "@/shared/components";
+import { FamilyId } from "@/shared/curriculum/curriculum";
 
-type Tool = { view: View; icon: LucideIcon; key: string };
+type Tool = { view: View; icon: LucideIcon; key: string; family: FamilyId };
 
 const SECTIONS: { key: string; tools: Tool[] }[] = [
   {
     key: "tools.lookUp",
     tools: [
-      { view: "fingeringHelper", icon: HandMetal, key: "menu.fingeringHelper" },
-      { view: "scales", icon: ListMusic, key: "menu.scales" },
+      { view: "fingeringHelper", icon: HandMetal, key: "menu.fingeringHelper", family: "instrument" },
+      { view: "scales", icon: ListMusic, key: "menu.scales", family: "keys" },
     ],
   },
   {
     key: "tools.freePractice",
     tools: [
-      { view: "scoreFlashcards", icon: Music, key: "menu.scoreFlashcards" },
-      { view: "nameFlashcards", icon: FileText, key: "menu.nameFlashcards" },
-      { view: "earTraining", icon: Ear, key: "menu.earTraining" },
-      { view: "rhythm", icon: Drum, key: "menu.rhythm" },
-      { view: "metronome", icon: Timer, key: "menu.metronome" },
+      { view: "scoreFlashcards", icon: Music, key: "menu.scoreFlashcards", family: "reading" },
+      { view: "nameFlashcards", icon: FileText, key: "menu.nameFlashcards", family: "instrument" },
+      { view: "earTraining", icon: Ear, key: "menu.earTraining", family: "ear" },
+      { view: "rhythm", icon: Drum, key: "menu.rhythm", family: "rhythm" },
+      { view: "metronome", icon: Timer, key: "menu.metronome", family: "rhythm" },
     ],
   },
 ];
@@ -32,14 +33,16 @@ export const Tools = ({ onNavigate }: { onNavigate: (view: View) => void }) => {
       {SECTIONS.map(({ key, tools }) => (
         <section key={key} className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold text-muted-foreground">{t(key)}</h2>
-          {tools.map(({ view, icon: Icon, key: labels }) => (
+          {tools.map(({ view, icon: Icon, key: labels, family }) => (
             <button
               key={view}
               type="button"
               onClick={() => onNavigate(view)}
-              className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left shadow-box transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <Icon className="size-6 shrink-0" />
+              <span data-tone={family} className="shrink-0 rounded-xl bg-tint p-2.5 text-tone">
+                <Icon className="size-6" />
+              </span>
               <span className="flex-1">
                 <span className="block font-semibold">{t(`${labels}.title`)}</span>
                 <span className="block text-sm text-muted-foreground">

@@ -92,7 +92,7 @@ export const MusicScore = ({
   const staffColor = darkMode ? "#64748b" : "#334155"; // slate-500 / slate-700
   const baseNoteColor = darkMode ? "#e2e8f0" : "#1e293b"; // slate-200 / slate-800
   const activeColor = "#8B5CF6"; // violet
-  const bgColor = darkMode ? "#0f172a" : "#f8fafc"; // slate-900 / slate-50
+  const bgColor = darkMode ? "#0f172a" : "#ffffff"; // slate-900
   const borderColor = darkMode ? "#334155" : "#e2e8f0"; // slate-700 / slate-200
 
   // Helper to draw staff lines

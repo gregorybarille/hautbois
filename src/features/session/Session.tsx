@@ -191,7 +191,7 @@ export const Session = ({
   const wrong = answer !== null && !answer.correct;
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
+    <div data-tone={step.skill.family} className="flex h-dvh flex-col bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-2xl items-center gap-3 p-3">
         <Button
           variant="ghost"
@@ -207,7 +207,7 @@ export const Session = ({
           className="h-2.5"
           aria-label={t("session.progress")}
         />
-        <span className="text-sm text-muted-foreground tabular-nums">
+        <span className="rounded-full bg-tint px-3 py-1 text-sm font-semibold text-tone tabular-nums">
           {index + 1}/{steps.length}
         </span>
       </header>
@@ -215,7 +215,7 @@ export const Session = ({
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-5 p-4">
           <div className="flex flex-wrap items-center gap-2">
-            {teaching && <Badge>{t("session.new")}</Badge>}
+            {teaching && <Badge className="bg-tone text-tint">{t("session.new")}</Badge>}
             {step.mode === "retry" && <Badge variant="outline">{t("session.retry")}</Badge>}
             <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
               {(teaching ? step.skill.title : (choosingRhythm ?? question).prompt).replace(/ ([?:])/g, "\u00a0$1")}
@@ -254,7 +254,7 @@ export const Session = ({
 
           {question.pattern &&
             (teaching ? (
-              <div className="rounded-2xl border border-border bg-slate-50 p-2 dark:bg-slate-900">
+              <div className="rounded-2xl border border-border bg-card p-2 dark:bg-slate-900">
                 {bar(question.pattern, step.item)}
               </div>
             ) : question.kind === "tap" && (
@@ -441,7 +441,7 @@ export const Session = ({
               {t("review.dontKnow")}
             </Button>
             <Button
-              className="h-13 bg-green-600 text-base text-white hover:bg-green-600/90"
+              className="h-13 bg-green-700 text-base text-white hover:bg-green-800"
               onClick={() => {
                 grade(step.item, true);
                 next();

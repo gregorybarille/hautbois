@@ -170,7 +170,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
       </div>
 
       {!voice.supported && (
-        <Alert className="text-amber-600 dark:text-amber-400">
+        <Alert className="text-amber-800 dark:text-amber-400">
           <AlertTitle>Dictée vocale non disponible</AlertTitle>
           <AlertDescription>
             Votre navigateur ne supporte pas la reconnaissance vocale. Utilisez
@@ -195,7 +195,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
             Progression : {currentNoteIndex} / {generatedNotes.length}
           </span>
           <div className="flex gap-2">
-            <Badge className="bg-green-600 text-white">✓ {score.correct}</Badge>
+            <Badge className="bg-green-700 text-white">✓ {score.correct}</Badge>
             <Badge variant="destructive">✗ {score.incorrect}</Badge>
           </div>
         </div>
@@ -203,7 +203,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
       </div>
 
       {/* Partition musicale */}
-      <div className="shrink-0 overflow-hidden rounded-2xl border-2 border-blue-500 bg-slate-50 p-4 dark:bg-slate-900">
+      <div className="shrink-0 overflow-hidden rounded-2xl border-2 border-blue-500 bg-card p-4 dark:bg-slate-900">
         <MusicScore
           notes={generatedNotes.map((n) => n.pitch)}
           noteSpacing={70}
