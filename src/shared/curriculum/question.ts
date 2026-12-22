@@ -13,7 +13,7 @@ import {
 import {
   CELLS_BY_ID,
   RhythmPattern,
-  cellNotes,
+  cellSounds,
   generatePattern,
 } from "@/shared/music/rhythm";
 import {
@@ -34,21 +34,28 @@ import {
   Key,
   KeyFact,
   LEVEL_IDS,
+  LevelId,
   Skill,
   keyNotes,
 } from "./curriculum";
+import { alterMelody, drawMelody } from "./melody";
 
 export interface Option {
   id: string;
   label: string;
+  notes?: string[]; // shown on a staff instead of the label
 }
 
 export interface Question {
-  // choice: pick an option; reveal: recall, check, grade oneself; tap: a rhythm.
-  kind: "choice" | "reveal" | "tap";
+  // choice: pick an option; reveal: recall, check, grade oneself; tap: a
+  // rhythm; notes: name several notes; spot: tap the wrong note on the staff.
+  kind: "choice" | "reveal" | "tap" | "notes" | "spot";
   prompt: string;
   text?: string;
   staff?: { notes: string[]; clef: Clef };
+  sequence?: { expected: string[]; given: number };
+  // What the staff shows once the question is answered.
+  solution?: string[];
   chart?: string; // note whose fingering is the answer
   pattern?: RhythmPattern;
   bpm?: number;
@@ -57,7 +64,9 @@ export interface Question {
   answerLabel: string;
   // Plays the question, or how another option would sound.
   play?: (optionId?: string) => void;
+  autoplay?: boolean; // the sound is the question
   comparable?: boolean; // options have their own sound
+  playWritten?: () => void; // what the staff says, when it differs from play
 }
 
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
@@ -233,6 +242,7 @@ export function buildQuestion(
     const sounds = Object.fromEntries(pool.map((o) => [o.id, soundOf(o.id)]));
     return choice(pool, {
       prompt,
+      autoplay: true,
       comparable: true,
       play: (id = item) =>
         playSequence(
@@ -270,6 +280,68 @@ export function buildQuestion(
           play: () => playNotes(notes),
         },
       );
+    }
+
+    case DECK.melody: {
+      const [exercise, level, clef] = item.split("|") as [string, LevelId, Clef];
+      const heardOnly = exercise !== "groupe";
+      const notes = drawMelody(level, clef, heardOnly);
+      const names = notes.map((note) => parseNote(note)!.base);
+      const base = {
+        options: [],
+        answer: item,
+        answerLabel: names.join(" – "),
+        staff: { notes, clef },
+        play: () => playNotes(notes),
+      };
+      if (exercise === "groupe")
+        return {
+          ...base,
+          kind: "notes",
+          prompt: "Nommez les notes dans l'ordre.",
+          sequence: { expected: names, given: 0 },
+        };
+      if (exercise === "dictee")
+        return {
+          ...base,
+          kind: "notes",
+          prompt: "Écoutez et retrouvez les notes. La première est donnée.",
+          staff: { notes: notes.slice(0, 1), clef },
+          solution: notes,
+          sequence: { expected: names, given: 1 },
+          autoplay: true,
+        };
+      const other = alterMelody(notes, level, clef, heardOnly);
+      if (exercise === "erreur")
+        return {
+          ...base,
+          kind: "spot",
+          prompt: "Une note jouée n'est pas celle qui est écrite. Touchez-la.",
+          answer: String(other.index),
+          answerLabel: `Fausse note : la ${other.index + 1}e`,
+          play: () => playNotes(other.notes),
+          playWritten: () => playNotes(notes),
+          autoplay: true,
+        };
+      // Either may be played: the altered one is often recognisable by its shape.
+      const tunes = shuffle([notes, other.notes]);
+      const options = tunes.map((tune, i) => ({
+        id: i ? "other" : "played",
+        label: tune.map((note) => parseNote(note)!.base).join(" – "),
+        notes: tune,
+      }));
+      return {
+        ...base,
+        answerLabel: options[0].label,
+        staff: { notes: tunes[0], clef },
+        kind: "choice",
+        prompt: "Quelle mélodie entendez-vous ?",
+        options: shuffle(options),
+        answer: "played",
+        play: (id) => playNotes(tunes[id === "other" ? 1 : 0]),
+        autoplay: true,
+        comparable: true,
+      };
     }
 
     case DECK.intervals:
@@ -328,12 +400,11 @@ export function buildQuestion(
         play: () =>
           playTones(
             pattern.cells.flatMap(({ cell: c, beat: start }) =>
-              cellNotes(c)
-                .filter((n) => n.value > 0)
+              cellSounds(c)
                 .map((n) => ({
                   frequency: 660,
                   at: (start + n.at) * beat,
-                  duration: (n.value / (c.ternary ? 1.5 : 1)) * beat * 0.9,
+                  duration: n.length * beat * 0.9,
                 })),
             ),
           ),

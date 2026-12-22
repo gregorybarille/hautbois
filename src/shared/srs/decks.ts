@@ -10,6 +10,7 @@ export const DECK = {
   ear: "srs2-ear",
   written: "srs2-written",
   rhythm: "srs2-rhythm",
+  melody: "srs2-melody",
   keys: "srs2-keys",
   vocabulary: "srs2-vocabulary",
   fingerings: (instrument: InstrumentId) => `srs2-fingerings-${instrument}`,

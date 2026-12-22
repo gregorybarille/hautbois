@@ -8,13 +8,20 @@ export interface RhythmCell {
   // 1/3 is an eighth note of a triplet.
   values: number[];
   ternary?: boolean; // the beat is a dotted quarter
+  tie?: number; // index of the note tied to the next one
 }
 
-const cell = (id: string, values: number[], ternary = false): RhythmCell => ({
+const cell = (
+  id: string,
+  values: number[],
+  ternary = false,
+  tie?: number,
+): RhythmCell => ({
   id,
   labelKey: `rhythm.cellTypes.${id}`,
   values,
   ternary,
+  tie,
 });
 
 export const RHYTHM_CELL_TYPES: RhythmCell[] = [
@@ -34,6 +41,9 @@ export const RHYTHM_CELL_TYPES: RhythmCell[] = [
   cell("twoSixteenthsEighth", [0.25, 0.25, 0.5]),
   cell("dottedQuarter", [1.5, 0.5]),
   cell("syncopation", [0.5, 1, 0.5]),
+  cell("tiedQuarters", [1, 1], false, 0),
+  cell("tiedQuarterEighths", [1, 0.5, 0.5], false, 0),
+  cell("tiedEighths", [0.5, 0.5, 0.5, 0.5], false, 1),
   cell("tBeat", [1.5], true),
   cell("tHalf", [3], true),
   cell("tRest", [-1.5], true),
@@ -45,6 +55,7 @@ export const RHYTHM_CELL_TYPES: RhythmCell[] = [
   cell("tEighthRests", [0.5, -0.5, -0.5], true),
   cell("tRestEighths", [-0.5, 0.5, 0.5], true),
   cell("tRestEighth", [-1, 0.5], true),
+  cell("tTied", [1.5, 0.5, 0.5, 0.5], true, 0),
 ];
 
 export const RHYTHM_CELL_TYPE_IDS = RHYTHM_CELL_TYPES.map((c) => c.id);
@@ -72,6 +83,16 @@ export function cellNotes(c: RhythmCell): { value: number; at: number }[] {
     const note = { value, at: at / beatValue(c.ternary) };
     at += Math.abs(value);
     return note;
+  });
+}
+
+// The notes heard: no rests, and tied notes as one. Lengths are in beats.
+export function cellSounds(c: RhythmCell): { at: number; length: number }[] {
+  const notes = cellNotes(c);
+  return notes.flatMap(({ value, at }, i) => {
+    if (value < 0 || (c.tie !== undefined && i === c.tie + 1)) return [];
+    const written = value + (i === c.tie ? notes[i + 1].value : 0);
+    return [{ at, length: written / beatValue(c.ternary) }];
   });
 }
 
@@ -131,9 +152,7 @@ export function generatePattern(
       return placed;
     });
     const onsets = cells.flatMap(({ cell: c, beat: start }) =>
-      cellNotes(c)
-        .filter((n) => n.value > 0)
-        .map((n) => start + n.at),
+      cellSounds(c).map((n) => start + n.at),
     );
     if (main || onsets.length >= beats - 1 || attempt >= 20)
       return { cells, onsets, beats, ternary };
@@ -152,6 +171,7 @@ export interface TapScore {
   score: number; // hits minus extra taps, never below 0
   meanErrorMs: number;
   perOnset: OnsetResult[];
+  stray: number[]; // taps in the bar that match no note, in beats
 }
 
 // Score taps (ms from the bar's downbeat) against the expected onsets. The
@@ -192,10 +212,8 @@ export function scoreTaps(
   // not punished twice. Unmatched taps on the last count-in beat or the next
   // downbeat are just the player keeping time.
   const barEnd = (beats - 0.125) * beatMs;
-  const inBar = taps.filter(
-    (tap, i) => used.has(i) || (tap >= 0 && tap < barEnd),
-  ).length;
-  const extra = Math.max(0, inBar - onsets.length);
+  const stray = taps.filter((tap, i) => !used.has(i) && tap >= 0 && tap < barEnd);
+  const extra = Math.max(0, used.size + stray.length - onsets.length);
   const hits = used.size;
 
   return {
@@ -205,6 +223,7 @@ export function scoreTaps(
     score: Math.max(0, hits - extra),
     meanErrorMs: hits ? Math.round(errorSum / hits) : 0,
     perOnset,
+    stray: stray.map((tap) => tap / beatMs),
   };
 }
 
@@ -220,7 +239,9 @@ export function cellPassed(
     .every(({ cell: c, beat }) =>
       result.perOnset
         .filter(({ onset }) => onset >= beat && onset < beat + cellBeats(c))
-        .every(({ hit }) => hit),
+        .every(({ hit }) => hit) &&
+      // Striking a rest or a held note, even slightly early, is a mistake.
+      !result.stray.some((at) => at >= beat - 0.1 && at < beat + cellBeats(c) - 0.1),
     );
   return cellHit && result.extra === 0 && result.score / result.total >= 0.8;
 }

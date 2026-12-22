@@ -8,6 +8,7 @@ import { MusicScore } from "@/shared/components/music/MusicScore";
 import { RhythmNotation } from "@/shared/components/music/RhythmNotation";
 import { ChoiceAnswer, ChoiceGrid, FeedbackRow } from "@/shared/components/quiz";
 import { RhythmTap } from "@/features/rhythm";
+import { NoteEntry } from "./NoteEntry";
 import { useTheme } from "@/shared/theme/ThemeProvider";
 import { isAudioSupported, stopSequence } from "@/shared/audio/synth";
 import { getCard, loadDeck, review } from "@/shared/srs/scheduler";
@@ -72,7 +73,7 @@ export const Session = ({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
-    if (question?.play && (question.comparable || step?.mode === "teach")) question.play();
+    if (question?.play && (question.autoplay || step?.mode === "teach")) question.play();
     return stopSequence;
   }, [question, step]);
 
@@ -151,6 +152,8 @@ export const Session = ({
 
   const teaching = step.mode === "teach";
   const showAnswer = teaching || revealed;
+  const staffNotes = (answer && question.solution) || question.staff?.notes || [];
+  const stavesToChoose = !teaching && question.options.some((o) => o.notes);
   const wrong = answer !== null && !answer.correct;
 
   return (
@@ -189,11 +192,21 @@ export const Session = ({
             <p className="py-4 text-center text-4xl font-bold">{question.text}</p>
           )}
 
-          {question.staff && (question.kind !== "reveal" || showAnswer) && (
+          {question.staff && !stavesToChoose && (question.kind !== "reveal" || showAnswer) && (
             <MusicScore
-              notes={question.staff.notes}
+              notes={staffNotes}
               clef={question.staff.clef}
-              noteSpacing={question.staff.notes.length > 2 ? 50 : 80}
+              noteSpacing={staffNotes.length > 2 ? 48 : 80}
+              onNoteClick={
+                question.kind === "spot" && !teaching && !answer
+                  ? (_, i) => grade(String(i), String(i) === question.answer)
+                  : undefined
+              }
+              noteColor={(_, i) => {
+                if (question.kind !== "spot" || !(teaching || answer)) return undefined;
+                if (String(i) === question.answer) return "#22c55e";
+                return String(i) === answer?.chosen ? "#ef4444" : undefined;
+              }}
               darkMode={darkMode}
             />
           )}
@@ -227,9 +240,9 @@ export const Session = ({
 
           {audioOk &&
             question.play &&
-            (teaching || question.kind === "choice" || revealed) && (
+            (teaching || revealed || !["tap", "reveal"].includes(question.kind)) && (
             <Button
-              variant={question.comparable && !answer ? "default" : "outline"}
+              variant={question.autoplay && !answer ? "default" : "outline"}
               className="h-12 self-center rounded-full px-6"
               onClick={() => question.play!()}
             >
@@ -246,7 +259,18 @@ export const Session = ({
             <ChoiceGrid
               options={question.options}
               getId={(option) => option.id}
-              getLabel={(option) => option.label}
+              getLabel={(option) =>
+                option.notes && question.staff ? (
+                  <MusicScore
+                    notes={option.notes}
+                    clef={question.staff.clef}
+                    darkMode={darkMode}
+                  />
+                ) : (
+                  option.label
+                )
+              }
+              getName={stavesToChoose ? (option) => option.label : undefined}
               correctId={question.answer}
               answer={answer}
               onAnswer={(id) => grade(id, id === question.answer)}
@@ -256,6 +280,31 @@ export const Session = ({
                   : "grid-cols-4"
               }
             />
+          )}
+
+          {!teaching && question.sequence && (
+            <NoteEntry
+              key={index}
+              {...question.sequence}
+              onDone={(correct) => grade("", correct)}
+            />
+          )}
+
+          {wrong && question.kind === "spot" && (
+            <p role="status" className="text-center font-medium">
+              {question.answerLabel}
+            </p>
+          )}
+
+          {answer && question.playWritten && (
+            <Button
+              variant="outline"
+              className="h-11 self-center"
+              onClick={question.playWritten}
+            >
+              <Volume2 className="size-4" />
+              {t("session.hearWritten")}
+            </Button>
           )}
 
           {wrong && question.comparable && (

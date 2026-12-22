@@ -38,7 +38,7 @@ export interface Skill {
 }
 
 // --- Reading: lowest and highest note of each year (C4 = 0) ---
-const READING: Record<LevelId, { sol: [number, number]; fa: [number, number] }> = {
+export const READING: Record<LevelId, { sol: [number, number]; fa: [number, number] }> = {
   "1C1": { sol: [0, 12], fa: [-12, 0] },
   "1C2": { sol: [-1, 19], fa: [-17, 2] },
   "1C3": { sol: [-3, 21], fa: [-20, 4] },
@@ -242,6 +242,7 @@ const RHYTHM: Record<LevelId, SkillSpec[]> = {
   "1C1": [
     ["Noire, croches, soupir", ["quarter", "eighths", "rest"]],
     ["Blanche, blanche pointée, ronde", ["half", "dottedHalf", "whole", "halfRest"]],
+    ["Deux noires liées", ["tiedQuarters"]],
     ["Quatre doubles-croches", ["sixteenths"]],
     ["Mesure à 6/8", ["tBeat", "tEighths", "tHalf", "tRest", "tSixteenths"]],
   ],
@@ -252,12 +253,13 @@ const RHYTHM: Record<LevelId, SkillSpec[]> = {
   ],
   "1C3": [
     ["Croche-deux doubles, deux doubles-croche", ["eighthTwoSixteenths", "twoSixteenthsEighth"]],
-    ["Noire pointée-croche", ["dottedQuarter"]],
+    ["Noire pointée-croche", ["dottedQuarter", "tiedQuarterEighths"]],
     ["6/8 : sicilienne, noire et demi-soupir", ["tSiciliana", "tQuarterRest"]],
   ],
   "1C4": [
-    ["Syncope", ["syncopation"]],
+    ["Syncope et croches liées", ["syncopation", "tiedEighths"]],
     ["6/8 : croches et silences", ["tEighthRests", "tRestEighths", "tRestEighth"]],
+    ["6/8 : noire pointée liée", ["tTied"]],
   ],
 };
 
@@ -313,6 +315,29 @@ const specs = (
     pool,
     sound,
   }));
+
+// --- Tunes (see melody.ts): "<exercise>|<level>|<clef>" ---
+const GROUPS: Record<LevelId, string> = {
+  "1C1": "Groupes de notes conjointes",
+  "1C2": "Groupes de notes avec tierces",
+  "1C3": "Groupes de notes avec quintes",
+  "1C4": "Groupes de notes avec quartes et octaves",
+};
+
+const melodySkill = (
+  level: LevelId,
+  family: FamilyId,
+  title: string,
+  exercise: string,
+): Skill => ({
+  id: `${level}-${exercise}`,
+  level,
+  family,
+  title,
+  deck: DECK.melody,
+  items: ["sol", "fa"].map((clef) => `${exercise}|${level}|${clef}`),
+  sound: exercise !== "groupe",
+});
 
 // --- Fingerings, in the range of the treble clef for the level ---
 function fingeringSkill(level: LevelId, instrument: InstrumentConfig): Skill {
@@ -371,6 +396,7 @@ function freeSkills(skills: Skill[]): Skill[] {
 export function skillsFor(instrument: InstrumentConfig): Skill[] {
   const skills = LEVEL_IDS.flatMap((level) => [
     ...readingSkills(level),
+    melodySkill(level, "reading", GROUPS[level], "groupe"),
     ...specs(level, "reading", DECK.written, [WRITTEN[level]]),
     ...specs(level, "rhythm", DECK.rhythm, RHYTHM[level], true),
     ...(level === "1C1"
@@ -383,6 +409,10 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
         )
       : []),
     ...specs(level, "ear", DECK.ear, EAR[level], true),
+    melodySkill(level, "ear", "Trouver la fausse note", "erreur"),
+    level === "1C1"
+      ? melodySkill(level, "ear", "Reconnaître une mélodie", "fragment")
+      : melodySkill(level, "ear", "Dictée de notes", "dictee"),
     ...(INTERVALS[level]
       ? specs(level, "ear", DECK.intervals, [INTERVALS[level]], true)
       : []),

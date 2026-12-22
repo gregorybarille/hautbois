@@ -108,7 +108,11 @@
       "tSiciliana": "6/8 : sicilienne",
       "tEighthRests": "6/8 : croche, deux demi-soupirs",
       "tRestEighths": "6/8 : demi-soupir, deux croches",
-      "tRestEighth": "6/8 : soupir, croche"
+      "tRestEighth": "6/8 : soupir, croche",
+      "tiedQuarters": "Deux noires liées",
+      "tiedQuarterEighths": "Noire liée à deux croches",
+      "tiedEighths": "Croches liées",
+      "tTied": "6/8 : noire pointée liée à trois croches"
     },
     "tempo": "Tempo",
     "tapHere": "TAP",
@@ -235,6 +239,10 @@
     "discovered": "Découvert aujourd'hui",
     "nothing": "Rien à travailler pour l'instant",
     "close": "Terminer",
-    "again": "Encore une séance"
+    "again": "Encore une séance",
+    "yourNotes": "Vos notes",
+    "erase": "Effacer la dernière note",
+    "check": "Valider",
+    "hearWritten": "Ce qui est écrit"
   }
 }

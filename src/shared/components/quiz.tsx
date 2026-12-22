@@ -12,7 +12,8 @@ export interface ChoiceAnswer {
 interface ChoiceGridProps<T> {
   options: T[];
   getId: (option: T) => string;
-  getLabel?: (option: T) => string;
+  getLabel?: (option: T) => React.ReactNode;
+  getName?: (option: T) => string; // when the label is a drawing
   correctId: string;
   answer: ChoiceAnswer | null;
   onAnswer: (id: string) => void;
@@ -26,6 +27,7 @@ export function ChoiceGrid<T>({
   options,
   getId,
   getLabel,
+  getName,
   correctId,
   answer,
   onAnswer,
@@ -42,6 +44,7 @@ export function ChoiceGrid<T>({
           <Button
             key={id}
             variant="outline"
+            aria-label={getName?.(option)}
             disabled={!!answer}
             onClick={() => onAnswer(id)}
             className={cn(

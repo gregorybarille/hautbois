@@ -163,3 +163,19 @@ test("cadences have the root of their last chords in the bass", () => {
   expect(lastBasses("cadence:demi")).toEqual([0, 7]);
   vi.restoreAllMocks();
 });
+
+test("the melody played cannot be guessed from its shape", () => {
+  const stepwise = (label: string) => {
+    const places = label.split(" – ").map((n) => "Do Ré Mi Fa Sol La Si".split(" ").indexOf(n));
+    return places.slice(1).every((p, i) => [1, 6].includes(Math.abs(p - places[i])));
+  };
+  let guessed = 0;
+  for (let i = 0; i < 400; i++) {
+    const q = question("fragment|1C1|sol");
+    const played = q.options.find((o) => o.id === q.answer)!;
+    expect(q.answerLabel).toBe(played.label);
+    expect(q.staff!.notes).toEqual(played.notes);
+    if (stepwise(played.label)) guessed++;
+  }
+  expect(guessed).toBeLessThan(300);
+});
