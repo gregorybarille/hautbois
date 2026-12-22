@@ -204,8 +204,19 @@
     "instrument": "Votre instrument",
     "level": "Votre année de formation musicale",
     "levelHint": "Les deux premiers cycles du conservatoire. Vous débutez ? Choisissez la 1re année du cycle 1. Vous pourrez changer à tout moment.",
-    "theme": "Thème clair ou sombre",
-    "data": "Vos progrès sont enregistrés sur cet appareil uniquement."
+    "theme": "Thème clair ou sombre"
+  },
+  "backup": {
+    "title": "Vos progrès",
+    "hint": "Ils sont enregistrés sur cet appareil uniquement. Gardez-en une copie pour changer d'appareil ou ne pas les perdre.",
+    "save": "Enregistrer une copie",
+    "restore": "Restaurer une copie",
+    "invalid": "Ce fichier n'est pas une copie de Musicaä.",
+    "full": "La place manque sur cet appareil. Vos progrès n'ont pas changé.",
+    "confirm": "Remplacer vos progrès ?",
+    "warning": "Les progrès de cet appareil seront remplacés par ceux de la copie.",
+    "cancel": "Annuler",
+    "replace": "Remplacer"
   },
   "today": {
     "session": "Séance du jour",

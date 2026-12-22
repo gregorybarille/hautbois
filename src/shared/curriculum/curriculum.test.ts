@@ -3,7 +3,7 @@ import i18n from "@/shared/i18n/config";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as synth from "@/shared/audio/synth";
 import { noteSemitone } from "@/shared/music/notes";
-import { cellBeats } from "@/shared/music/rhythm";
+import { cellBeats, slowTolerance } from "@/shared/music/rhythm";
 import { semitoneToFrequency } from "@/shared/music/theory";
 import { INSTRUMENTS } from "@/shared/instruments";
 import { Deck, saveDeck } from "@/shared/srs/scheduler";
@@ -304,4 +304,43 @@ test("no answer repeats a word of its term", () => {
       for (const word of item.toLowerCase().match(/[a-zà-ÿ]{5,}/g) ?? [])
         expect(answerLabel.toLowerCase(), item).not.toContain(word);
     }
+});
+
+test("a rhythm dictation offers four rhythms already met, all heard differently", () => {
+  const played = vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  LEVEL_IDS.forEach((level, i) => {
+    const skill = skills.find((s) => s.id === `${level}-rhythm-dictation`)!;
+    const met = skills
+      .filter((s) => s.deck === "srs2-rhythm" && LEVEL_IDS.indexOf(s.level!) <= i)
+      .flatMap((s) => s.items);
+    for (const item of skill.items)
+      for (let n = 0; n < 20; n++) {
+        const q = buildQuestion(skill, item, flute, i18n.t);
+        expect(q.options, item).toHaveLength(4);
+        const heard = q.options.map(({ id, pattern }) => {
+          const { cells, beats, onsets } = pattern!;
+          expect(beats).toBe(q.pattern!.beats);
+          expect(cells.reduce((sum, { cell }) => sum + cellBeats(cell), 0)).toBe(beats);
+          for (const { cell } of cells) {
+            expect(Boolean(cell.ternary)).toBe(q.pattern!.ternary);
+            if (!["tBeat", "tEighths"].includes(cell.id)) expect(met).toContain(cell.id);
+          }
+          // What is heard is what is written, after a bar of clicks.
+          q.play!(id);
+          const beat = 60 / (q.pattern!.ternary ? 45 : slowTolerance(item) ? 45 : 60);
+          const notes = played.mock.lastCall![0].filter((tone) => tone.frequency === 660);
+          expect(notes.map((tone) => (tone.at / beat - beats).toFixed(2))).toEqual(
+            onsets.map((o) => o.toFixed(2)),
+          );
+          return onsets.map((o) => o.toFixed(2)).join();
+        });
+        expect(new Set(heard).size, item).toBe(4);
+        const right = q.options.find((o) => o.id === q.answer)!;
+        expect(right.pattern!.cells.map(({ cell }) => cell.id)).toContain(item);
+        q.play!();
+        const asked = played.mock.lastCall![0];
+        q.play!(q.answer);
+        expect(asked).toEqual(played.mock.lastCall![0]);
+      }
+  });
 });
