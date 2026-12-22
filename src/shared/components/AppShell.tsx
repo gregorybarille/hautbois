@@ -47,6 +47,7 @@ export const AppShell = ({ view, onViewChange, children }: AppShellProps) => {
     if (document.activeElement === document.body) scroller.current.focus();
   }, [view]);
 
+  // In the header of phones; wide screens have it in the menu.
   const settings = (
     <Button
       variant={view === "settings" ? "secondary" : "ghost"}
@@ -64,6 +65,32 @@ export const AppShell = ({ view, onViewChange, children }: AppShellProps) => {
     <span className="rounded-lg bg-primary p-1.5 text-primary-foreground">
       <Music className="size-5" />
     </span>
+  );
+
+  const menuItem = ({ view: tab, icon: Icon }: (typeof TABS)[number], className?: string) => (
+    <button
+      key={tab}
+      type="button"
+      onClick={() => onViewChange(tab)}
+      aria-current={activeTab === tab ? "page" : undefined}
+      className={cn(
+        "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm",
+        className,
+        activeTab === tab
+          ? "text-primary-strong md:bg-primary md:text-primary-foreground"
+          : "text-muted-foreground hover:text-foreground md:hover:bg-accent",
+      )}
+    >
+      <span
+        className={cn(
+          "rounded-full px-4 py-0.5 md:p-0",
+          activeTab === tab && "bg-primary/25 md:bg-transparent",
+        )}
+      >
+        <Icon className="size-6 md:size-5" strokeWidth={activeTab === tab ? 2.5 : 2} />
+      </span>
+      {t(`nav.${tab}`)}
+    </button>
   );
 
   return (
@@ -98,37 +125,14 @@ export const AppShell = ({ view, onViewChange, children }: AppShellProps) => {
       {/* Tabs: along the bottom on phones, down the side on wide screens. */}
       <nav
         aria-label={t("nav.title")}
-        className="flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:w-56 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-4"
+        className="flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:w-44 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-4"
       >
-        <span className="hidden items-center gap-2 px-3 pb-5 text-lg font-semibold md:flex">
+        <span className="hidden items-center gap-1.5 px-1.5 pb-5 text-lg font-semibold md:flex">
           {logo}
           {t("app.title")}
         </span>
-        {TABS.map(({ view: tab, icon: Icon }) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => onViewChange(tab)}
-            aria-current={activeTab === tab ? "page" : undefined}
-            className={cn(
-              "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-sm",
-              activeTab === tab
-                ? "text-primary-strong md:bg-primary md:text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground md:hover:bg-accent",
-            )}
-          >
-            <span
-              className={cn(
-                "rounded-full px-4 py-0.5 md:p-0",
-                activeTab === tab && "bg-primary/25 md:bg-transparent",
-              )}
-            >
-              <Icon className="size-6 md:size-5" strokeWidth={activeTab === tab ? 2.5 : 2} />
-            </span>
-            {t(`nav.${tab}`)}
-          </button>
-        ))}
-        <div className="mt-auto hidden md:block">{settings}</div>
+        {TABS.map((tab) => menuItem(tab))}
+        {menuItem({ view: "settings", icon: Settings }, "mt-auto hidden md:flex")}
       </nav>
     </div>
   );
