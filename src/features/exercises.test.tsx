@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createRef, ReactNode } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import "@/shared/i18n/config";
 import { Button } from "@/components/ui/button";
@@ -19,12 +20,13 @@ import { MusicScore } from "@/shared/components/music/MusicScore";
 import { EarTraining } from "./ear-training";
 import { FingeringHelper } from "./fingering-helper";
 import { NameFlashcards } from "./name-flashcards";
-import { exportBackup, restoreBackup } from "@/shared/progress/backup";
+import { exportBackup, readBackup, restoreBackup } from "@/shared/progress/backup";
 import { Backup } from "./settings/Backup";
 import { Path } from "./path";
 import { Session } from "./session";
 import { Today } from "./today";
-import { RhythmTrainer } from "./rhythm";
+import { ThemeToggle } from "@/shared/components";
+import { RhythmTap, RhythmTrainer } from "./rhythm";
 import { Scales } from "./scales";
 import { ScoreFlashcards } from "./score-flashcards";
 
@@ -690,4 +692,218 @@ test("a copy too big for the device changes nothing", () => {
   });
   expect(restoreBackup({ "srs2-keys": "new", "srs2-melody": "big" })).toBe(false);
   expect({ ...localStorage }).toEqual({ "srs2-notes": "old" });
+});
+
+const fakeAudio = (extra: object = {}) =>
+  class {
+    state = "running";
+    currentTime = 0;
+    destination = {};
+    constructor() {
+      Object.defineProperties(this, Object.getOwnPropertyDescriptors(extra));
+    }
+    createOscillator = () => ({ frequency: {}, connect: () => ({ connect() {} }), start() {}, stop() {} });
+    createGain = () => ({ context: this, connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} } });
+  };
+
+test("rhythm: the first attempt allows for the delay of the headphones", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("AudioContext", fakeAudio());
+  // Unknown until the sound has started.
+  let playing = false;
+  vi.spyOn(synth, "playClick").mockImplementation(() => void (playing = true));
+  vi.spyOn(synth, "outputLatencyMs").mockImplementation(() => (playing ? 300 : 0));
+  const result = vi.fn();
+  const pattern = {
+    cells: [0, 1, 2, 3].map((beat) => ({ cell: CELLS_BY_ID.quarter, beat })),
+    onsets: [0, 1, 2, 3],
+    beats: 4,
+    ternary: false,
+  };
+  show(<RhythmTap pattern={pattern} bpm={60} onResult={result} />);
+  click(button("Démarrer"));
+  act(() => vi.advanceTimersByTime(4300));
+  for (let i = 0; i < 4; i++)
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+      vi.advanceTimersByTime(1000);
+    });
+  act(() => vi.advanceTimersByTime(1000));
+  expect(result).toHaveBeenCalledOnce();
+  expect(result.mock.lastCall![0]).toMatchObject({ hits: 4, meanErrorMs: 0 });
+});
+
+test("rhythm: the tap zone also works by a plain click, and counts a touch once", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playClick").mockImplementation(() => {});
+  const result = vi.fn();
+  const pattern = {
+    cells: [0, 1].map((beat) => ({ cell: CELLS_BY_ID.quarter, beat })),
+    onsets: [0, 1],
+    beats: 2,
+    ternary: false,
+  };
+  show(<RhythmTap pattern={pattern} bpm={60} onResult={result} />);
+  click(button("Démarrer"));
+  act(() => vi.advanceTimersByTime(2000));
+  const zone = button("TAP");
+  expect(document.activeElement).toBe(zone);
+  click(zone);
+  act(() => vi.advanceTimersByTime(1000));
+  act(() => zone.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+  click(zone);
+  act(() => vi.advanceTimersByTime(3000));
+  expect(result.mock.lastCall![0]).toMatchObject({ hits: 2, extra: 0 });
+});
+
+test.each(Object.values(INSTRUMENTS))("fingering guide: every note of $id can be reached", (instrument) => {
+  show(<FingeringHelper instrument={instrument} />);
+  const shown = new Set<string>();
+  const see = () => shown.add(host.querySelector("h3")!.textContent!);
+  see();
+  for (let i = 0; i < host.querySelectorAll("svg [role=button]").length; i++) {
+    for (const sign of ["♭", "♯"]) {
+      click(host.querySelectorAll("svg [role=button]")[i]);
+      see();
+      if (button(sign).disabled) continue;
+      click(button(sign));
+      see();
+      const altered = host.querySelector("h3")!.textContent!.includes(sign === "♯" ? "#" : "♭");
+      expect(button(sign).getAttribute("aria-pressed")).toBe(String(altered));
+    }
+  }
+  expect(instrument.notes.filter((note) => !shown.has(note))).toEqual([]);
+});
+
+test("score flashcards: the notes are there at once, and a mistake is named in words", () => {
+  const html = renderToString(
+    <ThemeProvider>
+      <TooltipProvider>
+        <ScoreFlashcards instrument={INSTRUMENTS.oboe} />
+      </TooltipProvider>
+    </ThemeProvider>,
+  );
+  expect(html).not.toContain("Exercice terminé");
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
+  const status = () => host.querySelector("[role=status]")!.textContent;
+  expect(status()).toBe("");
+  const first = status();
+  for (let i = 0; i < 9; i++) click(button("Do"));
+  expect(status()).not.toBe(first);
+  expect(status()).toMatch(/^(Correct : Do|Raté : c'était (Ré|Mi|Fa|Sol|La|Si))$/);
+});
+
+test("score flashcards: the microphone switched off and on at once keeps listening", () => {
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
+  const mic = () => host.querySelector(".lucide-mic, .lucide-mic-off")!.closest("button")!;
+  click(mic());
+  const { last } = FakeRecognition;
+  click(mic());
+  last.start.mockImplementationOnce(() => {
+    throw new DOMException("already started", "InvalidStateError");
+  });
+  click(mic());
+  expect(host.textContent).not.toContain("Impossible de démarrer");
+  expect(mic().ariaLabel ?? mic().getAttribute("aria-label")).toBe("Arrêter la dictée");
+  last.start.mockClear();
+  act(() => last.onend());
+  expect(last.start).toHaveBeenCalledOnce();
+});
+
+test("the theme is saved only once chosen", () => {
+  show(<ThemeToggle />);
+  expect(localStorage.getItem("hautbois-theme")).toBeNull();
+  click(host.querySelector("button")!);
+  expect(localStorage.getItem("hautbois-theme")).toBe("dark");
+  expect(document.documentElement.classList.contains("dark")).toBe(true);
+  click(host.querySelector("button")!);
+  expect(localStorage.getItem("hautbois-theme")).toBe("light");
+});
+
+test("scales: the guitar sounds an octave below what is written", () => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  show(<Scales instrument={INSTRUMENTS.guitar} />);
+  click(button("Écouter la gamme"));
+  expect(play.mock.lastCall![0][0]).toBeCloseTo(semitoneToFrequency(-12));
+});
+
+test("ear training: the next question keeps the keyboard on the screen", () => {
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playInterval").mockImplementation(() => {});
+  show(<EarTraining />);
+  click(button("Octave"));
+  click(button("Suivant"));
+  expect(document.activeElement).toBe(button("Réécouter"));
+});
+
+test("app: opening a tool moves the focus to it", async () => {
+  localStorage.setItem("hautbois-level", '"1C1"');
+  window.location.hash = "tools";
+  show(<App />);
+  expect(document.activeElement).toBe(document.body);
+  await act(async () => {
+    window.location.hash = "scales";
+    await new Promise((done) => setTimeout(done, 30));
+  });
+  expect(document.activeElement).toBe(host.querySelector("main"));
+});
+
+test("every fingering drawing has a name", () => {
+  for (const { NoteChart, notes } of Object.values(INSTRUMENTS)) {
+    show(<NoteChart note={notes[5]} />);
+    expect(host.querySelector("svg[role=img]")?.getAttribute("aria-label")).toBeTruthy();
+  }
+});
+
+test("a copy holds the settings of the free drills too", () => {
+  localStorage.setItem("ear-enabled-intervals", '["3"]');
+  localStorage.setItem("rhythm-enabled-cells", '["quarter"]');
+  expect(readBackup(exportBackup())).toEqual({ ...localStorage });
+});
+
+test("rhythm: a held Enter key taps once, overlapping or lost touches count right", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("AudioContext", fakeAudio());
+  vi.spyOn(synth, "playClick").mockImplementation(() => {});
+  const result = vi.fn();
+  const pattern = {
+    cells: [0, 1, 2, 3].map((beat) => ({ cell: CELLS_BY_ID.quarter, beat })),
+    onsets: [0, 1, 2, 3],
+    beats: 4,
+    ternary: false,
+  };
+  show(<RhythmTap pattern={pattern} bpm={60} onResult={result} />);
+  click(button("Démarrer"));
+  act(() => vi.advanceTimersByTime(4000));
+  const zone = button("TAP");
+  const send = (type: string) =>
+    act(() => void zone.dispatchEvent(new Event(type, { bubbles: true })));
+  // Enter: the browser clicks for each key down that is not cancelled.
+  for (let i = 0; i < 5; i++) {
+    const down = new KeyboardEvent("keydown", { key: "Enter", repeat: i > 0, bubbles: true, cancelable: true });
+    act(() => void zone.dispatchEvent(down));
+    if (!down.defaultPrevented) click(zone);
+  }
+  act(() => vi.advanceTimersByTime(1000));
+  send("pointerdown");
+  send("pointercancel"); // slid off: no click follows
+  act(() => vi.advanceTimersByTime(1000));
+  click(zone);
+  act(() => vi.advanceTimersByTime(980));
+  send("pointerdown"); // two fast touches, whose clicks come late
+  act(() => vi.advanceTimersByTime(20));
+  send("pointerdown");
+  click(zone);
+  click(zone);
+  act(() => vi.advanceTimersByTime(2000));
+  expect(result.mock.lastCall![0]).toMatchObject({ hits: 4, extra: 1 });
+});
+
+test("a copy without the settings of the free drills leaves them alone", () => {
+  localStorage.setItem("ear-enabled-intervals", '["3"]');
+  localStorage.setItem("srs2-keys", "{}");
+  expect(restoreBackup({ "srs2-notes": "{}" })).toBe(true);
+  expect({ ...localStorage }).toEqual({ "ear-enabled-intervals": '["3"]', "srs2-notes": "{}" });
 });

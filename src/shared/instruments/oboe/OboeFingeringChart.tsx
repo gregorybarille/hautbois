@@ -5,7 +5,6 @@ import { KeyLegend } from "../KeyLegend";
 
 interface OboeFingeringChartProps {
   keys?: Partial<OboeKeys>;
-  className?: string;
   height?: number;
   darkMode?: boolean;
 }
@@ -96,7 +95,6 @@ const Label = ({ label, theme }: { label: KeyLabel; theme: ChartTheme }) => (
 
 export const OboeFingeringChart = ({
   keys = {},
-  className = "",
   height = 600,
   darkMode = false,
 }: OboeFingeringChartProps) => {
@@ -117,7 +115,8 @@ export const OboeFingeringChart = ({
   return (
     <svg
       viewBox="0 -40 200 720"
-      className={className}
+      role="img"
+      aria-label="Schéma du doigté"
       style={{ height: height, width: "auto", maxHeight: "100%" }}
     >
       <defs>

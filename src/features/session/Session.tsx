@@ -67,7 +67,14 @@ export const Session = ({
   const question = useMemo(() => {
     if (!step) return null;
     const { box } = getCard(loadDeck(step.skill.deck), step.item);
-    return buildQuestion(step.skill, step.item, instrument, t, box < FEW_CHOICES_BELOW_BOX);
+    return buildQuestion(
+      step.skill,
+      step.item,
+      instrument,
+      t,
+      box < FEW_CHOICES_BELOW_BOX,
+      step.mode === "teach",
+    );
   }, [step, instrument, t]);
 
   const { add: addToRound, flush: flushRound } = useRound("review");

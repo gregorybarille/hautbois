@@ -18,12 +18,10 @@ export async function enableOffline() {
       .getEntriesByType("resource")
       .map((entry) => entry.name)
       .filter((url) => url.startsWith(window.location.origin));
-    const urls = [
-      new URL(import.meta.env.BASE_URL, window.location.origin).href,
-      ...loaded,
-    ];
-    // Asked again through the worker, which stores them.
-    await Promise.all([...new Set(urls)].map((url) => fetch(url)));
+    // Asked again through the worker, which stores them: the page last, as it
+    // needs the others.
+    await Promise.all([...new Set(loaded)].map((url) => fetch(url)));
+    await fetch(import.meta.env.BASE_URL);
   } catch {
     // Offline use is a bonus: the app works without it.
   }

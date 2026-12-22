@@ -4,7 +4,6 @@ import type { ChordFingering } from "./chords";
 interface Props {
   chord: ChordFingering;
   darkMode?: boolean;
-  className?: string;
 }
 
 const STRINGS = 6;
@@ -26,7 +25,7 @@ const dotY = (fret: number, base: number) => TOP + (fret - base) * F + F / 2;
 const STRING_LABELS = ["Mi", "La", "Ré", "Sol", "Si", "Mi"]; // low → high
 
 // Exported as GuitarChordDiagram so the name reflects the new design
-export const GuitarChordDiagram = ({ chord, darkMode = false, className = "" }: Props) => {
+export const GuitarChordDiagram = ({ chord, darkMode = false }: Props) => {
   const textColor = darkMode ? "#e2e8f0" : "#475569"; // slate-200 / slate-600
   const lineColor = darkMode ? "#94a3b8" : "#334155"; // slate-400 / slate-700
   const nutColor = darkMode ? "#e2e8f0" : "#1e293b"; // slate-200 / slate-800
@@ -41,7 +40,7 @@ export const GuitarChordDiagram = ({ chord, darkMode = false, className = "" }: 
   const showNut = baseFret === 1;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={className} style={{ width: "100%", maxWidth: W, height: "auto" }}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Schéma de l'accord" style={{ width: "100%", maxWidth: W, height: "auto" }}>
       {/* String names */}
       {STRING_LABELS.map((label, s) => (
         <text key={s} x={sx(s)} y={16} textAnchor="middle" fontSize={10} fill={textColor} fontFamily="system-ui">

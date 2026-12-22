@@ -45,6 +45,8 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
   const taps = useRef<number[]>([]);
   const recordStart = useRef<number>(0);
   const accepting = useRef(false);
+  const zone = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(0); // touches whose click is still to come
 
   const clearTimers = useCallback(() => {
     timeouts.current.forEach((id) => window.clearTimeout(id));
@@ -76,15 +78,13 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
     clearTimers();
     stopSequence();
     taps.current = [];
+    pressed.current = 0;
     accepting.current = false;
     setResult(null);
     setActiveBeat(null);
     setPhase("countin");
 
     const beatMs = 60000 / bpm;
-    // Clicks are heard late by the output latency; players tap to what they
-    // hear, so expected times and the closing of the tap window shift by it.
-    const latency = outputLatencyMs();
 
     // Count-in bar
     for (let i = 0; i < beats; i++) {
@@ -105,6 +105,16 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
       recordStart.current = performance.now();
       setPhase("playing");
       setCountBeat(0);
+      // Clicks are heard late by the output latency; players tap to what they
+      // hear, so expected times and the closing of the tap window shift by it.
+      // Read now: browsers give 0 until something has been played.
+      const latency = outputLatencyMs();
+      // Keep accepting taps for the padding window before scoring.
+      after(beats * beatMs + TAP_WINDOW_PAD_MS + latency, () => {
+        accepting.current = false;
+        setPhase("done");
+        evaluate(beatMs, latency);
+      });
     });
     for (let i = 0; i < beats; i++) {
       after((beats + i) * beatMs, () => {
@@ -113,14 +123,7 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
       });
     }
 
-    // End: clear the beat highlight at the bar boundary, but keep accepting
-    // taps for the padding window before scoring.
     after(2 * beats * beatMs, () => setActiveBeat(null));
-    after(2 * beats * beatMs + TAP_WINDOW_PAD_MS + latency, () => {
-      accepting.current = false;
-      setPhase("done");
-      evaluate(beatMs, latency);
-    });
   }, [bpm, beats, after, clearTimers, evaluate]);
 
   const tap = useCallback(() => {
@@ -128,6 +131,11 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
     taps.current.push(performance.now());
     setTapFlash((f) => f + 1);
   }, []);
+
+  // The start button is disabled meanwhile and would lose the focus.
+  useEffect(() => {
+    if (phase === "countin") zone.current?.focus({ preventScroll: true });
+  }, [phase]);
 
   // Spacebar taps while recording (the count-in is included so taps in the
   // pre-bar padding window register; tap() gates on accepting itself).
@@ -167,11 +175,22 @@ export const RhythmTap = ({ pattern, bpm, onResult, onListen }: RhythmTapProps) 
 
       {/* Count-in / tap zone */}
       <button
+        ref={zone}
         type="button"
         onPointerDown={(e) => {
           e.preventDefault();
+          pressed.current += 1;
           tap();
         }}
+        // Assistive tools and the Enter key only send a click.
+        onClick={() => {
+          if (pressed.current > 0) pressed.current -= 1;
+          else tap();
+        }}
+        onPointerCancel={() => (pressed.current = 0)}
+        onKeyDown={(e) => e.key === "Enter" && e.repeat && e.preventDefault()}
+        // Firefox clicks when the space bar is released, which has tapped already.
+        onKeyUp={(e) => e.code === "Space" && e.preventDefault()}
         disabled={!running}
         className={cn(
           "flex h-32 select-none flex-col items-center justify-center rounded-2xl border-2 text-lg font-semibold transition-colors",

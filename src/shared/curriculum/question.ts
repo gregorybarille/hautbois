@@ -27,7 +27,7 @@ import {
   semitoneToFrequency,
 } from "@/shared/music/theory";
 import { DECK, parseScaleCardId } from "@/shared/srs/decks";
-import { shuffle } from "@/shared/srs/scheduler";
+import { getCard, loadDeck, shuffle } from "@/shared/srs/scheduler";
 import {
   ALL_TERMS,
   KEYS,
@@ -39,6 +39,7 @@ import {
   Skill,
   keyNotes,
   signatureOf,
+  skillsFor,
 } from "./curriculum";
 import { TUNE_KEYS, alterMelody, drawMelody, inKey } from "./melody";
 
@@ -91,6 +92,10 @@ const TONIC = [-12, 0, 4, 7];
 const SUBDOMINANT = [-7, 0, 5, 9];
 const DOMINANT = [-5, -1, 2, 7];
 const SUBMEDIANT = [-3, 0, 4, 9];
+
+// Before any cadence, so that only its two last chords tell which it is.
+const opening = () =>
+  pick([[TONIC], [TONIC, SUBMEDIANT], [TONIC, SUBDOMINANT, TONIC]]);
 
 const EAR: Record<string, { label: string; sound: () => Sound; rate?: number }> = {
   seconde: { label: "Seconde", sound: () => interval(pick([1, 2])) },
@@ -149,22 +154,22 @@ const EAR: Record<string, { label: string; sound: () => Sound; rate?: number }> 
   },
   "cadence:parfaite": {
     label: "Cadence parfaite",
-    sound: () => [TONIC, SUBDOMINANT, DOMINANT, TONIC],
+    sound: () => [...opening(), DOMINANT, TONIC],
     rate: 1.3,
   },
   "cadence:demi": {
     label: "Demi-cadence",
-    sound: () => [TONIC, SUBDOMINANT, TONIC, DOMINANT],
+    sound: () => [...opening(), SUBDOMINANT, DOMINANT],
     rate: 1.3,
   },
   "cadence:plagale": {
     label: "Cadence plagale",
-    sound: () => [TONIC, SUBMEDIANT, SUBDOMINANT, TONIC],
+    sound: () => [...opening(), SUBDOMINANT, TONIC],
     rate: 1.3,
   },
   "cadence:rompue": {
     label: "Cadence rompue",
-    sound: () => [TONIC, SUBDOMINANT, DOMINANT, SUBMEDIANT],
+    sound: () => [...opening(), DOMINANT, SUBMEDIANT],
     rate: 1.3,
   },
   "pulse:binaire": {
@@ -192,8 +197,8 @@ interface Written {
   label: string;
   steps: number[];
   sizes?: number[];
-  // Added to the natural notes, which offer too few examples or, by being the
-  // only ones without an accidental, would give the answer away.
+  // Drawn as often as the natural notes, which offer too few examples or, by
+  // being the only ones without an accidental, would give the answer away.
   examples?: string[];
 }
 const FOURTHS = ["Fa,Si♭", "Fa#,Si", "Si♭,Mi♭ Aigu", "Do#,Fa#"];
@@ -232,19 +237,19 @@ const WRITTEN: Record<string, Written> = {
 };
 
 function writtenNotes(id: string): string[] {
-  const { steps, sizes, examples = [] } = WRITTEN[id];
+  const { steps, sizes, examples } = WRITTEN[id];
+  if (examples && Math.random() < 0.5) return pick(examples).split(",");
   const notes = naturalsBetween(0, 19);
   const groups = notes
     .slice(0, -Math.max(...steps))
     .map((low, i) => [low, ...steps.map((step) => notes[i + step])]);
-  return pick([
-    ...groups.filter(
+  return pick(
+    groups.filter(
       ([low, ...above]) =>
         !sizes ||
         above.every((n, i) => noteSemitone(n)! - noteSemitone(low)! === sizes[i]),
     ),
-    ...examples.map((notes) => notes.split(",")),
-  ]);
+  );
 }
 
 function signature(key: Key): string {
@@ -259,6 +264,23 @@ const relativeRoot = (key: Key) =>
     key.type === "major" ? 5 : 2
   ];
 
+const chordLabel = (notes: string[]) => notes.join(" – ");
+const tonicChord = (key: Key) => [0, 2, 4].map((i) => keyNotes(key)[i]);
+const SIGNS = ["♭♭", "♭", "", "#", "##"];
+
+// The chord of the tonic, and others on the same note: its name must not be enough.
+function chordsOnTonic(key: Key): string[] {
+  const [root, third, fifth] = tonicChord(key).map((note) => parseNote(note)!);
+  const other = key.type === "major" ? -1 : 1;
+  return [[0, 0], [other, 0], [other, other], [0, -other]].map((moves) =>
+    chordLabel(
+      [root, third, fifth].map(
+        ({ base, accidental }, i) => base + SIGNS[accidental + (moves[i - 1] ?? 0) + 2],
+      ),
+    ),
+  );
+}
+
 const KEY_FACTS: Record<
   KeyFact,
   { prompt: string; value: (key: Key) => string }
@@ -269,7 +291,7 @@ const KEY_FACTS: Record<
   dominante: { prompt: "Quelle est la dominante ?", value: (k) => keyNotes(k)[4] },
   accord: {
     prompt: "Quel est l'accord parfait de la tonique ?",
-    value: (k) => [0, 2, 4].map((i) => keyNotes(k)[i]).join(" – "),
+    value: (k) => chordLabel(tonicChord(k)),
   },
   accordDominante: {
     prompt: "Quel est l'accord de dominante ?",
@@ -340,8 +362,10 @@ export function buildQuestion(
   instrument: InstrumentConfig,
   t: TFunction,
   few = true, // fewer choices, for items still being learnt
+  teach = false, // shown with its answer, which is then the item itself
 ): Question {
-  const transpose = instrument.transpose ?? 0;
+  // Without whole octaves: phone speakers barely play the guitar's low notes.
+  const transpose = (instrument.transpose ?? 0) % 12;
   const playNotes = (notes: string[]) =>
     playSequence(notes.map((n) => semitoneToFrequency(noteSemitone(n)! + transpose)));
   const choice = (
@@ -350,7 +374,7 @@ export function buildQuestion(
     answer = item,
   ): Question => ({
     kind: "choice",
-    options: choices(pool, answer, few ? MAX_CHOICES : Infinity),
+    options: choices(pool, answer, few ? MAX_CHOICES : MANY_CHOICES),
     answer,
     answerLabel: pool.find((o) => o.id === answer)?.label ?? answer,
     ...rest,
@@ -401,6 +425,18 @@ export function buildQuestion(
     };
   };
   const poolIds = skill.pool ?? skill.items;
+  // Its answers, and those of the later skills already started that ask it too:
+  // what they add would otherwise only be offered when it is right.
+  const answersAmong = (all: object) => {
+    const deck = loadDeck(skill.deck);
+    const offered = skillsFor(instrument)
+      .filter((s) => s.deck === skill.deck && s.items.some((id) => getCard(deck, id).reps > 0))
+      .map((s) => s.pool ?? s.items)
+      .filter((ids) => ids.includes(item))
+      .concat(poolIds)
+      .flat();
+    return Object.keys(all).filter((id) => offered.includes(id));
+  };
 
   switch (skill.deck) {
     case DECK.notes: {
@@ -419,7 +455,9 @@ export function buildQuestion(
     case DECK.written: {
       const notes = writtenNotes(item);
       return choice(
-        poolIds.map((id) => ({ id, label: WRITTEN[id].label })),
+        answersAmong(WRITTEN)
+          .sort((a, b) => WRITTEN[a].steps[0] - WRITTEN[b].steps[0])
+          .map((id) => ({ id, label: WRITTEN[id].label })),
         {
           prompt: notes.length > 2 ? "Quel est cet accord ?" : "Quel est cet intervalle ?",
           staff: { notes, clef: "sol" },
@@ -497,14 +535,14 @@ export function buildQuestion(
     case DECK.intervals:
       return heard(
         "Quel intervalle entendez-vous ?",
-        poolIds.map((id) => ({ id, label: t(INTERVAL_BY_ID[id].labelKey) })),
+        answersAmong(INTERVAL_BY_ID).map((id) => ({ id, label: t(INTERVAL_BY_ID[id].labelKey) })),
         (id) => ({ sound: interval(Number(id)) }),
       );
 
     case DECK.ear:
       return heard(
         EAR_PROMPTS[item.split(":")[0]] ?? "Quel intervalle entendez-vous ?",
-        poolIds.map((id) => ({ id, label: EAR[id].label })),
+        answersAmong(EAR).map((id) => ({ id, label: EAR[id].label })),
         (id) => ({ sound: EAR[id].sound(), rate: EAR[id].rate }),
       );
 
@@ -518,7 +556,7 @@ export function buildQuestion(
       const keys = LEVEL_IDS.slice(0, Math.max(level, LEVEL_IDS.indexOf("1C4")) + 1)
         .flatMap((id) => KEYS[id])
         .filter((k) => !["relative", "lecture"].includes(fact) || k.type === key.type);
-      const pool = [...new Set(keys.map(value))].map((v) => ({ id: v, label: v }));
+      const pool = (fact === "accord" ? shuffle(chordsOnTonic(key)) : [...new Set(keys.map(value))]).map((v) => ({ id: v, label: v }));
       return {
         ...choice(pool, { prompt }, answer),
         options: choices(pool, answer, few ? MAX_CHOICES : MANY_CHOICES),
@@ -570,6 +608,8 @@ export function buildQuestion(
     case DECK.heardRhythm: {
       const { pattern, bpm } = cellBar(item);
       const beat = 60 / bpm;
+      // Any bar may be played: the one with the new rhythm is easy to spot.
+      const answer = teach ? "0" : String(Math.floor(Math.random() * MAX_CHOICES));
       const bars = [pattern, ...similarPatterns(pattern, item, poolIds, MAX_CHOICES - 1)];
       return {
         kind: "choice",
@@ -582,10 +622,10 @@ export function buildQuestion(
             pattern: bar,
           })),
         ),
-        answer: "0",
+        answer,
         answerLabel: t(CELLS_BY_ID[item].labelKey),
         // The pulse goes on under the rhythm: silences could not be told without it.
-        play: (id = "0") =>
+        play: (id = answer) =>
           playTones([
             ...Array.from({ length: 2 * pattern.beats }, (_, i) => ({
               frequency: i % pattern.beats === 0 ? 1600 : 1100,

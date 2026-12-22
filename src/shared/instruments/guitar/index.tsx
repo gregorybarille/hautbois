@@ -7,6 +7,7 @@ export const guitar: InstrumentConfig = {
   labelKey: "instruments.guitar",
   notes: GUITAR_NOTES,
   layout: "tall",
+  transpose: -12,
   chordCharts: true,
   NoteChart: ({ note, darkMode }) => {
     const chord = GUITAR_CHORDS[note];

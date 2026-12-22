@@ -35,10 +35,15 @@ export const AppShell = ({ view, onViewChange, children }: AppShellProps) => {
   const isTool = (TOOL_VIEWS as readonly string[]).includes(view);
   const activeTab = isTool ? "tools" : view;
 
-  // A new screen starts at its top, not where the last one was scrolled to.
+  // A new screen starts at its top, not where the last one was scrolled to, and
+  // takes the focus if the button that opened it is gone.
   const scroller = useRef<HTMLElement>(null);
+  const shown = useRef(view);
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
+    if (!scroller.current || shown.current === view) return;
+    shown.current = view;
+    scroller.current.scrollTop = 0;
+    if (document.activeElement === document.body) scroller.current.focus();
   }, [view]);
 
   const settings = (
@@ -64,7 +69,11 @@ export const AppShell = ({ view, onViewChange, children }: AppShellProps) => {
           </span>
           {settings}
         </header>
-        <main ref={scroller} className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
+        <main
+          ref={scroller}
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-auto p-4 outline-none sm:p-6"
+        >
           {isTool && (
             <Button
               variant="ghost"
