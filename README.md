@@ -2,8 +2,8 @@
 
 A French-first music practice suite for instrumentalists: sight-reading and
 note-naming flashcards, a fingering guide, scales/arpeggios, ear training,
-rhythm tapping, and a spaced-repetition review session that ties them all
-together. Everything runs client-side — no account, no server, no backend.
+rhythm tapping, and a short daily session that follows the first cycle of
+French formation musicale. Everything runs client-side — no account, no server, no backend.
 
 The repository is still named `hautbois` (the app started as an oboe-only
 fingering helper); the product itself is now instrument-agnostic and titled
@@ -49,19 +49,18 @@ src/
   lib/utils.ts              # `cn()` (clsx + tailwind-merge)
 
   features/                # one folder per screen, each with an index.ts barrel
-    home/
-    score-flashcards/       # "Cartes - Partition"
-    name-flashcards/         # "Cartes - Nom de Notes"
-    fingering-helper/         # "Guide des Doigtés"
-    scales/                   # "Gammes & Arpèges"
-    ear-training/              # "Entraînement de l'oreille"
-    rhythm/                    # "Rythme"
-    progress/                   # "Progression"
-    review/                      # "Révision du jour"
+    today/                  # "Aujourd'hui": the day's session
+    path/                   # "Parcours": the syllabus, level by level
+    tools/                  # "Outils": links to the reference and free drills
+    session/                # the one exercise screen used by both
+    settings/               # settings, and the first-launch questions
+    score-flashcards/ name-flashcards/ fingering-helper/
+    scales/ ear-training/ rhythm/
 
   shared/
-    components/             # AppShell, MenuCard, ThemeToggle, quiz.tsx
+    components/             # AppShell, ThemeToggle, Customize, quiz.tsx
     components/music/        # <MusicScore> (SVG staff renderer)
+    curriculum/                # levels, skills, questions, session planning
     instruments/               # per-instrument fingering charts + shared chart theme
     music/                       # notes.ts, theory.ts, rhythm.ts — pure music-theory helpers
     audio/                        # synth.ts — Web Audio synth
@@ -76,11 +75,29 @@ src/
 
 ### Navigation
 
-There is **no router**. `App.tsx` holds a single `view: View` state value and
-renders one feature component per value; `AppShell` renders the sidebar /
-mobile drawer nav and calls `onViewChange` to switch it. Since the whole app
-is one route, there's nothing to configure for deep-linking or a GitHub Pages
-SPA fallback (`404.html`) — every load serves the same `index.html`.
+There is **no router**. `App.tsx` reads the screen from the address hash
+(`#path`, `#session/<skill id>`), so the phone's back button works, and
+`AppShell` shows three tabs: along the bottom on phones, on the side on wide
+screens. Every load serves the same `index.html`, so GitHub Pages needs no
+`404.html`. Until a level is saved (`hautbois-level`), the app shows the
+first-launch questions.
+
+### Curriculum (`shared/curriculum/`)
+
+- **`curriculum.ts`**: cycle 1 of French formation musicale (1C1 to 1C4) as
+  data. A `Skill` has a level, a family and a list of card ids. A card belongs
+  to one skill only.
+- **`question.ts`**: `buildQuestion` turns a card into a multiple choice, a
+  self-graded recall or a rhythm to tap.
+- **`session.ts`**: `planDay` takes up to 12 due cards, then up to 3 new cards
+  from each of the 2 families furthest behind at the student's level. New cards
+  are shown before they are asked, and mistakes come back at the end. A card is
+  learnt ("acquis") from box 3.
+
+### Offline (`public/sw.js`, `src/offline.ts`)
+
+The app can be installed. The service worker takes pages from the network first
+and built files from its cache. It only runs in production builds.
 
 The current instrument (`oboe | flute | piano | guitar | trumpet | horn`) is separate app-wide
 state, persisted via `useLocalStorage("hautbois-instrument", …)` and passed
@@ -121,15 +138,15 @@ theme tweak only has to happen in one place. `KeyLegend.tsx` is the shared
   degree correctly per scale degree (not just nearest chromatic name), so
   e.g. Fa# majeure comes out `Fa#, Sol#, La#, Si, Do#, Ré#, Mi#, Fa#` instead
   of a chromatic best-effort spelling.
-- **`rhythm.ts`** — generates one bar of tap-along rhythm (`generatePattern`)
-  from a difficulty-scoped vocabulary of rhythmic cells.
+- **`rhythm.ts`** — rhythmic cells and `generatePattern`, which builds one bar
+  of 4/4 or 6/8 from them.
 
 ### Audio engine (`shared/audio/synth.ts`)
 
 A single lazily-created `AudioContext` (created on first use, after a user
 gesture, per browser autoplay rules) drives everything: `playFrequency`,
 `playSequence` (a run of notes at a given tempo, cut short by `stopSequence`), `playInterval` (two notes,
-shared by ear training and review), and `playClick` (the rhythm trainer's
+used by ear training), and `playClick` (the rhythm trainer's
 metronome). No audio files — every tone is a synthesized oscillator with a
 short attack/release envelope.
 
@@ -143,14 +160,12 @@ minutes out. A correct answer on a card that isn't due yet changes nothing.
 Items never studied (`reps === 0`) are treated as "new," not
 "due" — so a fresh install doesn't falsely report has-things-to-review.
 
-Every read helper (`dueCount`, `dueItems`, `newItems`, `orderByPriority`,
-`pickWeighted`, `weakItems`, …) accepts either a deck's `localStorage` key or
-an already-loaded `Deck`, so a caller that needs several answers about the
-same deck (Progress's due/new counts, Review's queue) can load it once and
-reuse it instead of re-parsing `localStorage` per call.
+Every read helper (`dueItems`, `newItems`, `orderByPriority`, `pickWeighted`,
+…) accepts either a deck's `localStorage` key or an already-loaded `Deck`, so a
+caller that needs several answers about the same deck can load it once.
 
 `decks.ts` is the single registry of deck keys (`srs2-notes`,
-`srs2-intervals`, `srs2-scales`, `srs2-fingerings-<instrument>`) plus the
+`srs2-intervals`, `srs2-scales`, `srs2-fingerings-<instrument>`, …) plus the
 scale-card id codec (`scaleCardId` / `parseScaleCardId`, format
 `"<root>|<scaleType>"`) so the id format is defined once instead of being
 composed/parsed ad hoc in each feature.
@@ -161,8 +176,7 @@ Every finished round calls `recordSession(exercise, correct, total)`, which
 appends one `Session` to a capped (10,000-entry) list in `localStorage`
 (`hautbois-progress`). `currentStreak` walks calendar days (via
 `Date#setDate`, not fixed 24 h increments, so DST transitions can't skip or
-double-count a day), `sessionsToday` powers the daily goal, and `statsFor`
-produces the per-exercise accuracy series the Progress screen sparklines.
+double-count a day).
 
 ### Theming (`src/index.css` + `shared/theme/ThemeProvider.tsx`)
 
@@ -181,25 +195,18 @@ resource, not restructuring components.
 
 ### Shared UI (`shared/components/`)
 
-- **`AppShell`** — desktop sidebar / mobile drawer nav, instrument picker,
-  theme toggle; owns the `View` union type.
-- **`MenuCard`** — the home screen's tappable feature tiles.
+- **`AppShell`** — tabs and settings button; owns the `View` union type.
 - **`quiz.tsx`** — generic `ChoiceGrid<T>` (an auto-graded multiple-choice
   answer grid) and `FeedbackRow` (correct/incorrect + "next"), shared by Ear
-  Training and Review so both quiz-style cards render and grade identically.
-- **`components/music/MusicScore`** — an SVG treble-staff renderer. Takes
+  Training and Session so both quiz-style cards render and grade identically.
+- **`components/music/MusicScore`** — an SVG staff renderer (treble or bass clef). Takes
   note names (in the app's French/accidental spelling), computes staff
   position via `noteStep`, and draws ledger lines, note heads, stems, and
   sharp/flat glyphs as needed.
 
 ## Features
 
-### Home (`features/home`)
-
-The landing screen: app title/description plus one `MenuCard` per feature,
-each navigating via `AppShell`'s `View` state.
-
-### Cartes - Partition — Score Flashcards (`features/score-flashcards`)
+### Lecture de notes — Score Flashcards (`features/score-flashcards`)
 
 Shows a note on the staff; the user answers by clicking a note-name button or
 by voice (`useNoteSpeechRecognition`, French Web Speech API dictation,
@@ -208,13 +215,13 @@ due/weak notes surface first, ties shuffled so rounds aren't always in scale
 order); each answer calls `review(DECK.notes, …)`. The round is logged through
 `useRound("score")` when it is finished or left.
 
-### Cartes - Nom de Notes — Name Flashcards (`features/name-flashcards`)
+### Du nom au doigté — Name Flashcards (`features/name-flashcards`)
 
 The inverse drill: a big note name is shown, tap to reveal the fingering for
 the current instrument (in a `Dialog`), tap the card to draw a new random
 note. Not currently SRS-tracked — this one is uniform random practice.
 
-### Guide des Doigtés — Fingering Helper (`features/fingering-helper`)
+### Doigtés — Fingering Helper (`features/fingering-helper`)
 
 A reference/browse mode: click a note on the staff (naturals only) to see
 its fingering chart for the current instrument, with sharp/flat toggle
@@ -231,7 +238,7 @@ the whole scale or one note via the synth. A "Su / Pas su" self-grade posts
 one `review(DECK.scales, scaleCardId(root, type), …)` per scale (not per
 note — a scale is graded as a whole).
 
-### Entraînement de l'oreille — Ear Training (`features/ear-training`)
+### Intervalles à l'oreille — Ear Training (`features/ear-training`)
 
 Plays a two-note interval (root drawn from a comfortable mid-range,
 `randomIntervalRoot()`); the user picks from all 12 interval-name buttons
@@ -243,32 +250,14 @@ under-practiced/due intervals come up more often.
 
 ### Rythme — Rhythm Trainer (`features/rhythm`)
 
-Generates a one-bar rhythmic pattern for a chosen difficulty
+Generates a one-bar rhythmic pattern from the chosen cells
 (`generatePattern`), plays a count-in click, then a recording bar; the user
 taps along (spacebar or on-screen button). Taps land in a window that opens
 slightly before and closes slightly after the recording bar so an
 anticipated first beat or a slightly-late final off-beat isn't unfairly
 dropped. `scoreTaps` (`shared/music/rhythm.ts`) matches each expected onset to
-its closest unused tap within `min(45% of a beat, 220 ms)` (22.5% if the bar has sixteenths), and each tap
+its closest unused tap within 90% of the bar's shortest value (an eighth at most, 220 ms at most), and each tap
 beyond the expected number cancels one hit. Logs one `recordSession("rhythm", …)` per attempt.
-
-### Progression — Progress (`features/progress`)
-
-The practice dashboard: current streak, sessions-today vs. a daily goal,
-per-exercise accuracy (with a small inline sparkline) from
-`shared/progress/history.ts`, a "focus" panel of the weakest SRS items
-(`weakItems`), and a review call-to-action showing how many items are due
-vs. new across every deck for the current instrument.
-
-### Révision du jour — Review (`features/review`)
-
-The cross-feature spaced-repetition session: builds a queue (capped at 20)
-from every deck's due items across notes/intervals/current-instrument
-fingerings/scales, topped up with new (never-studied) items if there's room,
-shuffled. Each card type renders through a small dispatcher (`NoteCard`,
-`IntervalCard` — both auto-graded via the shared `ChoiceGrid`/`FeedbackRow`;
-`RevealCard`, `ScaleReviewCard` — both self-graded via `SelfGradeRow`).
-Finishing or leaving a session logs it through `useRound("review")`.
 
 ## Data & persistence
 
@@ -278,11 +267,13 @@ below) and no login, so data is per-browser/per-device.
 | Key                                | Holds                                             |
 | ------------------------------------ | -------------------------------------------------- |
 | `hautbois-instrument`                | Selected `InstrumentId`                             |
+| `hautbois-level` | Selected `LevelId` (`1C1` to `1C4`) |
 | `hautbois-theme`                      | `"light" \| "dark"`                                  |
 | `hautbois-progress`                    | Practice session log (`Session[]`, capped at 10,000)     |
 | `srs2-notes`                             | SRS deck for note-naming                               |
 | `srs2-intervals`                          | SRS deck for ear-training intervals                     |
 | `srs2-scales`                               | SRS deck for scales/arpeggios                            |
+| `srs2-ear`, `srs2-written`, `srs2-rhythm`, `srs2-keys`, `srs2-vocabulary` | SRS decks of the curriculum |
 | `srs2-fingerings-<instrumentId>`              | SRS deck for fingerings, one per instrument                |
 
 ## Deployment (GitHub Pages)

@@ -7,6 +7,11 @@ export const DECK = {
   notes: "srs2-notes",
   intervals: "srs2-intervals",
   scales: "srs2-scales",
+  ear: "srs2-ear",
+  written: "srs2-written",
+  rhythm: "srs2-rhythm",
+  keys: "srs2-keys",
+  vocabulary: "srs2-vocabulary",
   fingerings: (instrument: InstrumentId) => `srs2-fingerings-${instrument}`,
 } as const;
 

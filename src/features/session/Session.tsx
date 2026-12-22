@@ -1,0 +1,326 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Check, Eye, Volume2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { MusicScore } from "@/shared/components/music/MusicScore";
+import { RhythmNotation } from "@/shared/components/music/RhythmNotation";
+import { ChoiceAnswer, ChoiceGrid, FeedbackRow } from "@/shared/components/quiz";
+import { RhythmTap } from "@/features/rhythm";
+import { useTheme } from "@/shared/theme/ThemeProvider";
+import { isAudioSupported, stopSequence } from "@/shared/audio/synth";
+import { getCard, loadDeck, review } from "@/shared/srs/scheduler";
+import { useRound } from "@/shared/progress/useRound";
+import { InstrumentConfig } from "@/shared/instruments";
+import { TapScore, cellPassed } from "@/shared/music/rhythm";
+import { LevelId, skillsFor } from "@/shared/curriculum/curriculum";
+import { buildQuestion } from "@/shared/curriculum/question";
+import { Plan, Step, planDay, planSkill, planSteps } from "@/shared/curriculum/session";
+
+const FEW_CHOICES_BELOW_BOX = 2;
+const MAX_RETRIES = 2;
+
+interface SessionProps {
+  instrument: InstrumentConfig;
+  level: LevelId;
+  skillId?: string; // practise this skill only
+  onClose: () => void;
+  onAgain: () => void;
+}
+
+export const Session = ({
+  instrument,
+  level,
+  skillId,
+  onClose,
+  onAgain,
+}: SessionProps) => {
+  const { t } = useTranslation();
+  const { theme } = useTheme();
+  const darkMode = theme === "dark";
+  const audioOk = isAudioSupported();
+
+  // Planned once: answers given on the way must not reshuffle the session.
+  const [plan] = useState<Plan>(() => {
+    const skills = skillsFor(instrument);
+    const skill = skills.find((s) => s.id === skillId);
+    if (skill) return skill.sound && !audioOk ? { due: [], fresh: [] } : planSkill(skill);
+    return planDay(skills, level, audioOk);
+  });
+  const [steps, setSteps] = useState<Step[]>(() => planSteps(plan));
+  const [index, setIndex] = useState(0);
+  const [answer, setAnswer] = useState<ChoiceAnswer | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [score, setScore] = useState({ correct: 0, total: 0 });
+
+  const step = steps[index] as Step | undefined;
+  const question = useMemo(() => {
+    if (!step) return null;
+    const { box } = getCard(loadDeck(step.skill.deck), step.item);
+    return buildQuestion(step.skill, step.item, instrument, t, box < FEW_CHOICES_BELOW_BOX);
+  }, [step, instrument, t]);
+
+  const { add: addToRound, flush: flushRound } = useRound("review");
+  const done = !step;
+  useEffect(() => {
+    if (done) flushRound();
+  }, [done, flushRound]);
+
+  // Play each new sound once; a note on the staff stays silent until asked, as
+  // hearing it is not the exercise.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+    if (question?.play && (question.comparable || step?.mode === "teach")) question.play();
+    return stopSequence;
+  }, [question, step]);
+
+  const grade = useCallback(
+    (chosen: string, correct: boolean) => {
+      if (!step || answer) return;
+      setAnswer({ chosen, correct });
+      if (step.mode === "ask") {
+        review(step.skill.deck, step.item, correct);
+        addToRound(correct);
+        setScore((s) => ({ correct: s.correct + Number(correct), total: s.total + 1 }));
+      }
+      if (correct) return;
+      setSteps((all) => {
+        const retries = all.filter(
+          (s) => s.mode === "retry" && s.item === step.item && s.skill === step.skill,
+        );
+        return retries.length < MAX_RETRIES ? [...all, { ...step, mode: "retry" }] : all;
+      });
+    },
+    [step, answer, addToRound],
+  );
+
+  const gradeTap = useCallback(
+    (result: TapScore) => {
+      if (step && question?.pattern)
+        grade("", cellPassed(question.pattern, step.item, result));
+    },
+    [grade, step, question],
+  );
+
+  const next = () => {
+    setIndex((i) => i + 1);
+    setAnswer(null);
+    setRevealed(false);
+  };
+
+  const learnt = plan.fresh.map(({ skill, items }) => ({ skill, count: items.length }));
+
+  if (!step || !question) {
+    return (
+      <div className="mx-auto flex h-dvh w-full max-w-md flex-col items-center justify-center gap-6 p-6 text-center">
+        {steps.length === 0 ? (
+          <h1 className="text-2xl font-bold">{t("session.nothing")}</h1>
+        ) : (
+          <>
+            <h1 className="text-3xl font-bold">{t("session.finished")}</h1>
+            <p className="text-lg text-muted-foreground">
+              {t("session.score", score)}
+            </p>
+            {learnt.length > 0 && (
+              <div className="w-full rounded-2xl border border-border p-5 text-left">
+                <p className="mb-2 font-semibold">{t("session.discovered")}</p>
+                <ul className="flex flex-col gap-1 text-muted-foreground">
+                  {learnt.map(({ skill, count }) => (
+                    <li key={skill.id}>
+                      {skill.title} ({count})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+        <Button size="lg" className="h-13 w-full text-base" onClick={onClose}>
+          {t("session.close")}
+        </Button>
+        {steps.length > 0 && (
+          <Button variant="ghost" className="h-11" onClick={onAgain}>
+            {t("session.again")}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const teaching = step.mode === "teach";
+  const showAnswer = teaching || revealed;
+  const wrong = answer !== null && !answer.correct;
+
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      <header className="mx-auto flex w-full max-w-2xl items-center gap-3 p-3">
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className="size-11"
+          onClick={onClose}
+          aria-label={t("session.quit")}
+        >
+          <X className="size-6" />
+        </Button>
+        <Progress
+          value={(index / steps.length) * 100}
+          className="h-2.5"
+          aria-label={t("session.progress")}
+        />
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {index + 1}/{steps.length}
+        </span>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-5 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {teaching && <Badge>{t("session.new")}</Badge>}
+            {step.mode === "retry" && <Badge variant="outline">{t("session.retry")}</Badge>}
+            <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
+              {teaching ? step.skill.title : question.prompt}
+            </h1>
+          </div>
+
+          {question.text && (
+            <p className="py-4 text-center text-4xl font-bold">{question.text}</p>
+          )}
+
+          {question.staff && (question.kind !== "reveal" || showAnswer) && (
+            <MusicScore
+              notes={question.staff.notes}
+              clef={question.staff.clef}
+              noteSpacing={question.staff.notes.length > 2 ? 50 : 80}
+              darkMode={darkMode}
+            />
+          )}
+
+          {question.chart && showAnswer && (
+            <div className="flex justify-center">
+              <instrument.NoteChart note={question.chart} height={340} darkMode={darkMode} />
+            </div>
+          )}
+
+          {question.pattern &&
+            (teaching ? (
+              <div className="rounded-2xl border border-border bg-slate-50 p-2 dark:bg-slate-900">
+                <RhythmNotation
+                  pattern={question.pattern}
+                  activeBeat={null}
+                  onsetStatus={() => null}
+                  darkMode={darkMode}
+                  highlight={step.item}
+                />
+              </div>
+            ) : (
+              <RhythmTap
+                key={index}
+                pattern={question.pattern}
+                bpm={question.bpm!}
+                onResult={gradeTap}
+                onListen={() => question.play!()}
+              />
+            ))}
+
+          {audioOk &&
+            question.play &&
+            (teaching || question.kind === "choice" || revealed) && (
+            <Button
+              variant={question.comparable && !answer ? "default" : "outline"}
+              className="h-12 self-center rounded-full px-6"
+              onClick={() => question.play!()}
+            >
+              <Volume2 className="size-5" />
+              {t("session.listen")}
+            </Button>
+          )}
+
+          {teaching && question.kind !== "reveal" && (
+            <p className="py-2 text-center text-3xl font-bold">{question.answerLabel}</p>
+          )}
+
+          {!teaching && question.kind === "choice" && (
+            <ChoiceGrid
+              options={question.options}
+              getId={(option) => option.id}
+              getLabel={(option) => option.label}
+              correctId={question.answer}
+              answer={answer}
+              onAnswer={(id) => grade(id, id === question.answer)}
+              className={
+                question.options.some((o) => o.label.length > 5)
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : "grid-cols-4"
+              }
+            />
+          )}
+
+          {wrong && question.comparable && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                className="h-11"
+                onClick={() => question.play!(answer.chosen)}
+              >
+                <Volume2 className="size-4" />
+                {t("session.hearYours")}
+              </Button>
+              <Button variant="outline" className="h-11" onClick={() => question.play!()}>
+                <Volume2 className="size-4" />
+                {t("session.hearRight")}
+              </Button>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <footer className="mx-auto w-full max-w-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {teaching ? (
+          <Button size="lg" className="h-13 w-full text-base" onClick={next}>
+            {t("session.understood")}
+          </Button>
+        ) : question.kind !== "reveal" ? (
+          <FeedbackRow
+            answer={answer}
+            onNext={next}
+            t={t}
+            // A late tap on the space bar would press the button.
+            focusNext={question.kind !== "tap"}
+          />
+        ) : !revealed ? (
+          <Button size="lg" className="h-13 w-full text-base" onClick={() => setRevealed(true)}>
+            <Eye className="size-5" />
+            {t("review.reveal")}
+          </Button>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="outline"
+              className="h-13 border-red-500/40 text-base text-red-600 dark:text-red-400"
+              onClick={() => {
+                grade("", false);
+                next();
+              }}
+            >
+              <X className="size-5" />
+              {t("review.dontKnow")}
+            </Button>
+            <Button
+              className="h-13 bg-green-600 text-base text-white hover:bg-green-600/90"
+              onClick={() => {
+                grade(step.item, true);
+                next();
+              }}
+            >
+              <Check className="size-5" />
+              {t("review.know")}
+            </Button>
+          </div>
+        )}
+      </footer>
+    </div>
+  );
+};

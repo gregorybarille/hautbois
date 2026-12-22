@@ -56,7 +56,7 @@ export function getCard(deck: Deck, id: string): Card {
 
 // Read-only helpers below accept either a deck key (loaded internally) or an
 // already-loaded Deck, so callers that need several answers about the same
-// deck (e.g. due count + new count) can load it once and reuse it instead of
+// deck (e.g. due and new items) can load it once and reuse it instead of
 // re-reading and re-parsing localStorage per call.
 function resolveDeck(keyOrDeck: string | Deck): Deck {
   return typeof keyOrDeck === "string" ? loadDeck(keyOrDeck) : keyOrDeck;
@@ -108,27 +108,10 @@ export function review(key: string, id: string, correct: boolean): Deck {
   return updated;
 }
 
-// Number of already-studied items currently due for review.
-export function dueCount(
-  keyOrDeck: string | Deck,
-  items: string[],
-  now = Date.now(),
-): number {
-  const deck = resolveDeck(keyOrDeck);
-  return items.filter((id) => {
-    const card = getCard(deck, id);
-    return card.reps > 0 && isDue(card, now);
-  }).length;
-}
-
 // Items never studied yet (new cards). Kept in the given order.
 export function newItems(keyOrDeck: string | Deck, items: string[]): string[] {
   const deck = resolveDeck(keyOrDeck);
   return items.filter((id) => getCard(deck, id).reps === 0);
-}
-
-export function newCount(keyOrDeck: string | Deck, items: string[]): number {
-  return newItems(keyOrDeck, items).length;
 }
 
 // Items ordered by review priority: due items first (soonest due first),
@@ -205,15 +188,4 @@ export function pickWeighted(keyOrDeck: string | Deck, items: string[]): string 
     if (r <= 0) return items[i];
   }
   return items[items.length - 1];
-}
-
-// Weakest reviewed items (for the "focus" panel): lowest box, missed at
-// least once, most-lapsed first.
-export function weakItems(keyOrDeck: string | Deck, max: number): string[] {
-  const deck = resolveDeck(keyOrDeck);
-  return Object.entries(deck)
-    .filter(([, card]) => card.lapses > 0 && card.box < 3)
-    .sort((a, b) => a[1].box - b[1].box || b[1].lapses - a[1].lapses)
-    .slice(0, max)
-    .map(([id]) => id);
 }

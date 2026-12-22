@@ -91,26 +91,41 @@ export function playClick(accent = false) {
   scheduleTone(audio, accent ? 1600 : 1100, audio.currentTime, 0.05);
 }
 
-// Play a sequence of frequencies at the given tempo (notes per second),
-// replacing any sequence still playing.
-// Returns the total duration in seconds.
-export function playSequence(
-  frequencies: number[],
-  notesPerSecond = 2.5,
-): number {
+export interface Tone {
+  frequency: number;
+  at: number; // seconds from the start
+  duration: number;
+}
+
+// Play tones at given times, replacing any sequence still playing.
+export function playTones(tones: Tone[]): void {
   const audio = getContext();
-  if (!audio) return 0;
+  if (!audio) return;
   stopSequence();
   const output = audio.createGain();
   output.connect(audio.destination);
   sequenceOutput = output;
-  const step = 1 / notesPerSecond;
-  const noteDuration = step * 0.9;
   const start = audio.currentTime + 0.05;
-  frequencies.forEach((freq, i) => {
-    scheduleTone(audio, freq, start + i * step, noteDuration, output);
-  });
-  return frequencies.length * step;
+  for (const { frequency, at, duration } of tones)
+    scheduleTone(audio, frequency, start + at, duration, output);
+}
+
+// Play frequencies one after the other at the given tempo (notes per second).
+// A list inside the list is a chord.
+export function playSequence(
+  frequencies: (number | number[])[],
+  notesPerSecond = 2.5,
+): void {
+  const step = 1 / notesPerSecond;
+  playTones(
+    frequencies.flatMap((notes, i) =>
+      [notes].flat().map((frequency) => ({
+        frequency,
+        at: i * step,
+        duration: step * 0.9,
+      })),
+    ),
+  );
 }
 
 // Play a melodic interval: two tones from an absolute root semitone (C4 = 0).

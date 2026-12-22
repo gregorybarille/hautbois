@@ -18,7 +18,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { MusicScore } from "../../shared/components/music/MusicScore";
-import { NOTE_BASES, REGISTERS, Register, noteSemitone, withRegister } from "../../shared/music/notes";
+import { NOTE_BASES, REGISTERS, Register, noteSemitone, parseNote, withRegister } from "../../shared/music/notes";
 import { semitoneToFrequency } from "../../shared/music/theory";
 import { InstrumentConfig } from "../../shared/instruments";
 import { isAudioSupported, playFrequency } from "../../shared/audio/synth";
@@ -38,8 +38,8 @@ const STATUS_COLORS = {
 };
 
 interface NoteResult {
-  note: string; // base name (Do..Si), used for grading and SRS
-  pitch: string; // register-applied name (e.g. "Do Grave"), used for display/audio
+  note: string; // base name (Do..Si), used for grading
+  pitch: string; // register-applied name (e.g. "Do Grave"), used for display, audio and SRS
   status: "pending" | "correct" | "incorrect";
   userAnswer?: string;
 }
@@ -61,11 +61,11 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
   // Générer 10 notes en privilégiant les notes les moins maîtrisées
   const generateNotes = useCallback(
     (reg: Register = register) => {
-      const drawn = selectPractice(DECK.notes, NATURAL_NOTES, 10);
+      const pitches = NATURAL_NOTES.map((note) => withRegister(note, reg));
       setGeneratedNotes(
-        drawn.map((note) => ({
-          note,
-          pitch: withRegister(note, reg),
+        selectPractice(DECK.notes, pitches, 10).map((pitch) => ({
+          note: parseNote(pitch)!.base,
+          pitch,
           status: "pending",
         })),
       );
@@ -99,7 +99,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
     (selectedNote: string) => {
       if (currentNoteIndex >= generatedNotes.length) return;
 
-      const currentNote = generatedNotes[currentNoteIndex].note;
+      const { note: currentNote, pitch } = generatedNotes[currentNoteIndex];
       const isCorrect = selectedNote === currentNote;
 
       const newNotes = [...generatedNotes];
@@ -111,7 +111,7 @@ export const ScoreFlashcards = ({ instrument }: ScoreFlashcardsProps) => {
       setGeneratedNotes(newNotes);
 
       // Mettre à jour la répétition espacée (persistée)
-      review(DECK.notes, currentNote, isCorrect);
+      review(DECK.notes, pitch, isCorrect);
       addToRound(isCorrect);
 
       // Mettre à jour le score
