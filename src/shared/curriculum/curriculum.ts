@@ -581,6 +581,15 @@ const specs = (
     sound,
   }));
 
+// Intervals, chords and cadences, written or heard. The same for every instrument.
+export const CHOICE_SKILLS: Skill[] = LEVEL_IDS.flatMap((level) => [
+  ...specs(level, "reading", DECK.written, [WRITTEN[level]]),
+  ...specs(level, "ear", DECK.ear, EAR[level], true),
+  ...(INTERVALS[level] ? specs(level, "ear", DECK.intervals, [INTERVALS[level]], true) : []),
+]);
+const choiceSkills = (level: LevelId, deck: string) =>
+  CHOICE_SKILLS.filter((s) => s.level === level && s.deck === deck);
+
 // --- Tunes (see melody.ts): "<exercise>|<level>|<clef>" ---
 const GROUPS: Record<LevelId, string> = {
   "1C1": "Groupes de notes conjointes",
@@ -706,7 +715,7 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
   const skills = LEVEL_IDS.flatMap((level) => [
     ...readingSkills(level),
     melodySkill(level, "reading", GROUPS[level], "groupe"),
-    ...specs(level, "reading", DECK.written, [WRITTEN[level]]),
+    ...choiceSkills(level, DECK.written),
     transposeSkill(level),
     ...specs(level, "rhythm", DECK.rhythm, RHYTHM[level], true),
     ...(level === "1C1"
@@ -718,15 +727,13 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
           true,
         )
       : []),
-    ...specs(level, "ear", DECK.ear, EAR[level], true),
+    ...choiceSkills(level, DECK.ear),
     melodySkill(level, "ear", "Trouver la fausse note", "erreur"),
     level === "1C1"
       ? melodySkill(level, "ear", "Reconnaître une mélodie", "fragment")
       : melodySkill(level, "ear", "Dictée de notes", "dictee"),
     rhythmDictationSkill(level),
-    ...(INTERVALS[level]
-      ? specs(level, "ear", DECK.intervals, [INTERVALS[level]], true)
-      : []),
+    ...choiceSkills(level, DECK.intervals),
     ...keySkills(level),
     ...vocabularySkills(level),
     fingeringSkill(level, instrument),
