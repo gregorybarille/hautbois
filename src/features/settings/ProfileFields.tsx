@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { ClipboardCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { INSTRUMENTS, INSTRUMENT_IDS, InstrumentId } from "@/shared/instruments";
 import { LEVEL_IDS, LevelId } from "@/shared/curriculum/curriculum";
@@ -8,6 +10,7 @@ export interface Profile {
   level: LevelId;
   onInstrumentChange: (id: InstrumentId) => void;
   onLevelChange: (level: LevelId) => void;
+  onTest: () => void; // the level test, to find the year
 }
 
 interface RadioGroupProps<T extends string> {
@@ -61,6 +64,7 @@ export const ProfileFields = ({
   level,
   onInstrumentChange,
   onLevelChange,
+  onTest,
 }: Profile) => {
   const { t } = useTranslation();
   return (
@@ -81,6 +85,10 @@ export const ProfileFields = ({
           onChange={onLevelChange}
         />
         <p className="mt-2 text-sm text-muted-foreground">{t("settings.levelHint")}</p>
+        <Button variant="outline" className="mt-3 h-11 w-full" onClick={onTest}>
+          <ClipboardCheck className="size-5" />
+          {t("placement.findYear")}
+        </Button>
       </div>
     </>
   );

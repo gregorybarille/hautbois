@@ -6,7 +6,7 @@ import {
   INSTRUMENTS,
   InstrumentId,
 } from "./shared/instruments";
-import { LEVEL_IDS, LevelId } from "./shared/curriculum/curriculum";
+import { FAMILY_IDS, LEVEL_IDS, LevelId } from "./shared/curriculum/curriculum";
 import { Today } from "./features/today";
 import { Path } from "./features/path";
 import { Tools } from "./features/tools";
@@ -19,6 +19,7 @@ import { Scales } from "./features/scales";
 import { EarTraining } from "./features/ear-training";
 import { RhythmTrainer } from "./features/rhythm";
 import { Metronome } from "./features/metronome";
+import { PlacementTest } from "./features/placement";
 
 // The screen lives in the address (#path, #session/<skill>), so the phone's
 // back button works.
@@ -62,8 +63,16 @@ function App() {
         instrumentId={instrument.id}
         onInstrumentChange={setInstrumentId}
         onDone={setLevel}
+        onTest={(chosen) => {
+          setLevel(chosen);
+          open("placement");
+        }}
       />
     );
+
+  // #session/test for the level test, #session/test-ear for one family of it.
+  const test =
+    skillId === "test" ? "all" : FAMILY_IDS.find((family) => skillId === `test-${family}`);
 
   if (view === "session")
     return (
@@ -72,7 +81,8 @@ function App() {
         instrument={instrument}
         level={level}
         skillId={skillId}
-        onClose={() => closeSession(skillId ? "path" : "today")}
+        test={test}
+        onClose={() => closeSession(test ? "placement" : skillId ? "path" : "today")}
         onAgain={() => setSessionKey((key) => key + 1)}
       />
     );
@@ -103,6 +113,16 @@ function App() {
           level={level}
           onInstrumentChange={setInstrumentId}
           onLevelChange={setLevel}
+          onTest={() => open("placement")}
+        />
+      )}
+      {view === "placement" && (
+        <PlacementTest
+          instrument={instrument}
+          level={level}
+          onLevelChange={setLevel}
+          onTest={(family) => open("session", family ? `test-${family}` : "test")}
+          onPractise={(id) => open("session", id)}
         />
       )}
       {view === "scoreFlashcards" && <ScoreFlashcards instrument={instrument} />}

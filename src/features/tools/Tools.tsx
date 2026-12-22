@@ -1,11 +1,16 @@
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Drum, Ear, FileText, HandMetal, ListMusic, LucideIcon, Music, Timer } from "lucide-react";
+import { ChevronRight, Drum, Ear, FileText, HandMetal, ListMusic, ClipboardCheck, LucideIcon, Music, Timer } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { View } from "@/shared/components";
 import { FamilyId } from "@/shared/curriculum/curriculum";
 
-type Tool = { view: View; icon: LucideIcon; key: string; family: FamilyId };
+type Tool = { view: View; icon: LucideIcon; key: string; family?: FamilyId };
 
 const SECTIONS: { key: string; tools: Tool[] }[] = [
+  {
+    key: "tools.assess",
+    tools: [{ view: "placement", icon: ClipboardCheck, key: "menu.placement" }],
+  },
   {
     key: "tools.lookUp",
     tools: [
@@ -40,7 +45,13 @@ export const Tools = ({ onNavigate }: { onNavigate: (view: View) => void }) => {
               onClick={() => onNavigate(view)}
               className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left shadow-box transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <span data-tone={family} className="shrink-0 rounded-xl bg-tint p-2.5 text-tone">
+              <span
+                data-tone={family}
+                className={cn(
+                  "shrink-0 rounded-xl p-2.5",
+                  family ? "bg-tint text-tone" : "bg-primary text-primary-foreground",
+                )}
+              >
                 <Icon className="size-6" />
               </span>
               <span className="flex-1">
