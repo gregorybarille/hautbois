@@ -165,6 +165,24 @@ export const cellBeats = (c: RhythmCell) =>
     c.values.reduce((sum, v) => sum + Math.abs(v), 0) / beatValue(c.ternary),
   );
 
+// The bar made of these cells, one after the other.
+function barOf(chosen: RhythmCell[], beats: number, ternary: boolean): RhythmPattern {
+  let beat = 0;
+  const cells = chosen.map((c) => {
+    const placed = { cell: c, beat };
+    beat += cellBeats(c);
+    return placed;
+  });
+  const onsets = cells.flatMap(({ cell: c, beat: start }) =>
+    cellSounds(c).map((n) => start + n.at),
+  );
+  return { cells, onsets, beats, ternary };
+}
+
+// Whether a cell may start on this beat of the bar.
+const fitsAt = (c: RhythmCell, beat: number) =>
+  !HALF_BAR_CELLS.includes(c.id) || beat % 2 === 0;
+
 const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
 // Generate a bar from the given cell types (all if none are known), always
@@ -196,8 +214,7 @@ export function generatePattern(
     }
     while (left > 0) {
       const fitting = pool.filter(
-        (c) =>
-          cellBeats(c) <= left && (!HALF_BAR_CELLS.includes(c.id) || (beats - left) % 2 === 0),
+        (c) => cellBeats(c) <= left && fitsAt(c, beats - left),
       );
       const next = fitting.length > 0 ? pick(fitting) : anchor;
       chosen.push(next);
@@ -211,18 +228,44 @@ export function generatePattern(
       chosen.splice(place, 0, main);
     }
 
-    let beat = 0;
-    const cells = chosen.map((c) => {
-      const placed = { cell: c, beat };
-      beat += cellBeats(c);
-      return placed;
-    });
-    const onsets = cells.flatMap(({ cell: c, beat: start }) =>
-      cellSounds(c).map((n) => start + n.at),
-    );
-    if (main || onsets.length >= Math.max(2, beats - 1) || attempt >= 20)
-      return { cells, onsets, beats, ternary };
+    const bar = barOf(chosen, beats, ternary);
+    if (main || bar.onsets.length >= Math.max(2, beats - 1) || attempt >= 20) return bar;
   }
+}
+
+// Bars that differ from this one only where the given cell is, each with its own
+// rhythm. A note held longer is not enough: it is too hard to hear.
+export function similarPatterns(
+  pattern: RhythmPattern,
+  cellId: string,
+  cellTypeIds: string[],
+  count: number,
+): RhythmPattern[] {
+  const place = pattern.cells.map(({ cell: c }) => c.id).lastIndexOf(cellId);
+  const { cell: replaced, beat: start } = pattern.cells[place];
+  const pool = cellTypeIds
+    .map((id) => CELLS_BY_ID[id])
+    .filter((c) => c && Boolean(c.ternary) === pattern.ternary);
+  const rhythmOf = ({ onsets }: RhythmPattern) => onsets.map((o) => o.toFixed(2)).join();
+  const seen = new Set([rhythmOf(pattern)]);
+  const similar: RhythmPattern[] = [];
+  for (let attempt = 0; similar.length < count && attempt < 500; attempt++) {
+    const chosen: RhythmCell[] = [];
+    let left = cellBeats(replaced);
+    while (left > 0) {
+      const beat = start + cellBeats(replaced) - left;
+      const next = pick(pool.filter((c) => cellBeats(c) <= left && fitsAt(c, beat)));
+      chosen.push(next);
+      left -= cellBeats(next);
+    }
+    const cells = pattern.cells.map(({ cell: c }) => c);
+    cells.splice(place, 1, ...chosen);
+    const bar = barOf(cells, pattern.beats, pattern.ternary);
+    if (seen.has(rhythmOf(bar))) continue;
+    seen.add(rhythmOf(bar));
+    similar.push(bar);
+  }
+  return similar;
 }
 
 export interface OnsetResult {

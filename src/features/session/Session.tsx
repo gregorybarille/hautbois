@@ -161,7 +161,7 @@ export const Session = ({
   const teaching = step.mode === "teach";
   const showAnswer = teaching || revealed;
   const staff = ((answer || teaching) && question.solution) || question.staff;
-  const stavesToChoose = !teaching && question.options.some((o) => o.notes);
+  const stavesToChoose = !teaching && question.options.some((o) => o.notes || o.pattern);
   const wrong = answer !== null && !answer.correct;
 
   return (
@@ -237,7 +237,7 @@ export const Session = ({
                   highlight={step.item}
                 />
               </div>
-            ) : (
+            ) : question.kind === "tap" && (
               <RhythmTap
                 key={index}
                 pattern={question.pattern}
@@ -269,7 +269,14 @@ export const Session = ({
               options={question.options}
               getId={(option) => option.id}
               getLabel={(option) =>
-                option.notes && question.staff ? (
+                option.pattern ? (
+                  <RhythmNotation
+                    pattern={option.pattern}
+                    activeBeat={null}
+                    onsetStatus={() => null}
+                    darkMode={darkMode}
+                  />
+                ) : option.notes && question.staff ? (
                   <MusicScore
                     notes={option.notes}
                     clef={question.staff.clef}

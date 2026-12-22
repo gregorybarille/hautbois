@@ -19,6 +19,8 @@ import { MusicScore } from "@/shared/components/music/MusicScore";
 import { EarTraining } from "./ear-training";
 import { FingeringHelper } from "./fingering-helper";
 import { NameFlashcards } from "./name-flashcards";
+import { exportBackup, restoreBackup } from "@/shared/progress/backup";
+import { Backup } from "./settings/Backup";
 import { Path } from "./path";
 import { Session } from "./session";
 import { Today } from "./today";
@@ -619,4 +621,73 @@ test("the staff names its notes with the alterations of the key", () => {
   show(<MusicScore notes={["Mi Aigu", "Sol"]} signature={["Si♭", "Mi♭"]} onNoteClick={noop} />);
   const names = [...host.querySelectorAll('[role="button"]')].map((n) => n.getAttribute("aria-label"));
   expect(names).toEqual(["Mi♭ Aigu", "Sol"]);
+});
+
+test("rhythm dictation: the written rhythms are hidden until asked, then chosen from", () => {
+  vi.stubGlobal("AudioContext", class {});
+  const play = vi.spyOn(synth, "playTones").mockImplementation(() => {});
+  show(<Session {...sessionProps} skillId="1C1-rhythm-dictation" />);
+  expect(host.querySelectorAll('svg[viewBox$="110"]')).toHaveLength(1); // taught
+  while (button("J'ai compris")) click(button("J'ai compris"));
+  expect(host.textContent).not.toContain("Démarrer"); // nothing to tap
+  const choices = [...host.querySelectorAll("main .grid button")];
+  expect(choices).toHaveLength(4);
+  for (const choice of choices) expect(choice.ariaLabel ?? choice.getAttribute("aria-label")).toBeTruthy();
+  expect(play).toHaveBeenCalled();
+  click(choices[0]);
+  expect(host.querySelector("[role=status]")).not.toBeNull();
+});
+
+const chooseFile = async (content: string) => {
+  const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
+  Object.defineProperty(input, "files", { configurable: true, value: [{ text: async () => content }] });
+  await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+};
+const dialogButton = (label: string) =>
+  [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === label)!;
+
+test("a copy of the progress is restored only once confirmed", async () => {
+  saveDeck("srs2-notes", { Do: { box: 3, due: 1, reps: 3, lapses: 0 } });
+  localStorage.setItem("hautbois-level", '"1C2"');
+  const copy = exportBackup();
+  saveDeck("srs2-notes", {});
+  saveDeck("srs2-keys", { x: { box: 1, due: 1, reps: 1, lapses: 0 } });
+  localStorage.setItem("another-site", "kept");
+  const restored = vi.fn();
+  show(<Backup onRestored={restored} />);
+
+  await chooseFile(copy);
+  click(dialogButton("Annuler"));
+  expect(localStorage.getItem("srs2-notes")).toBe("{}");
+
+  await chooseFile(copy);
+  click(dialogButton("Remplacer"));
+  expect(restored).toHaveBeenCalledOnce();
+  expect(JSON.parse(localStorage.getItem("srs2-notes")!).Do.box).toBe(3);
+  expect(localStorage.getItem("hautbois-level")).toBe('"1C2"');
+  expect(localStorage.getItem("srs2-keys")).toBeNull();
+  expect(localStorage.getItem("another-site")).toBe("kept");
+});
+
+test("a file that is not a copy is refused under the button", async () => {
+  show(<Backup onRestored={noop} />);
+  for (const text of [
+    "", "null", "[]", "{}", '{"app":"musicaa","data":{}}',
+    '{"app":"musicaa","data":{"another-site":"x"}}', '{"app":"musicaa","data":{"srs2-notes":3}}',
+  ]) {
+    await chooseFile(text);
+    expect(host.querySelector("[role=alert]")?.textContent, text).toContain("n'est pas une copie");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+  }
+});
+
+test("a copy too big for the device changes nothing", () => {
+  localStorage.setItem("srs2-notes", "old");
+  const setItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+    if (value === "big") throw new Error("quota");
+    setItem.call(this, key, value);
+  });
+  expect(restoreBackup({ "srs2-keys": "new", "srs2-melody": "big" })).toBe(false);
+  expect({ ...localStorage }).toEqual({ "srs2-notes": "old" });
 });

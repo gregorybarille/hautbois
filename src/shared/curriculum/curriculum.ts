@@ -486,6 +486,21 @@ const RHYTHM: Record<LevelId, SkillSpec[]> = {
   ],
 };
 
+const cellsOf = (level: LevelId) =>
+  RHYTHM[level].flatMap(([, items]) => items).filter((id) => !id.startsWith("metre:"));
+
+// The rhythms of the level, to find by ear among those met so far.
+const rhythmDictationSkill = (level: LevelId): Skill => ({
+  id: `${level}-rhythm-dictation`,
+  level,
+  family: "ear",
+  title: "Dictée de rythme",
+  deck: DECK.heardRhythm,
+  items: cellsOf(level),
+  pool: LEVEL_IDS.slice(0, LEVEL_IDS.indexOf(level) + 1).flatMap(cellsOf),
+  sound: true,
+});
+
 const CHORDS = ["accord:M", "accord:m", "accord:dim", "accord:aug"];
 const EAR: Record<LevelId, SkillSpec[]> = {
   "1C1": [
@@ -708,6 +723,7 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
     level === "1C1"
       ? melodySkill(level, "ear", "Reconnaître une mélodie", "fragment")
       : melodySkill(level, "ear", "Dictée de notes", "dictee"),
+    rhythmDictationSkill(level),
     ...(INTERVALS[level]
       ? specs(level, "ear", DECK.intervals, [INTERVALS[level]], true)
       : []),

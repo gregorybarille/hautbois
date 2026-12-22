@@ -2,7 +2,7 @@
 // notes, bar) once so the question stays the same while it is on screen.
 import { TFunction } from "i18next";
 import type { Clef } from "@/shared/components/music/MusicScore";
-import { playSequence, playTones } from "@/shared/audio/synth";
+import { Tone, playSequence, playTones } from "@/shared/audio/synth";
 import { InstrumentConfig } from "@/shared/instruments";
 import {
   NOTE_BASES,
@@ -15,6 +15,7 @@ import {
   RhythmPattern,
   cellSounds,
   generatePattern,
+  similarPatterns,
   slowTolerance,
 } from "@/shared/music/rhythm";
 import {
@@ -45,6 +46,7 @@ export interface Option {
   id: string;
   label: string;
   notes?: string[]; // shown on a staff instead of the label
+  pattern?: RhythmPattern; // the same, for a rhythm
 }
 
 export interface Staff {
@@ -303,6 +305,22 @@ function metrePattern(metre: string): RhythmPattern {
       );
 }
 
+// A bar with this cell among easy ones, and its tempo.
+function cellBar(id: string): { pattern: RhythmPattern; bpm: number } {
+  const { ternary } = CELLS_BY_ID[id];
+  const pattern = generatePattern(ternary ? ["tBeat", "tEighths"] : ["quarter", "eighths"], id);
+  return { pattern, bpm: ternary || slowTolerance(id) ? 45 : 60 };
+}
+
+const rhythmTones = (pattern: RhythmPattern, beat: number): Tone[] =>
+  pattern.cells.flatMap(({ cell, beat: start }) =>
+    cellSounds(cell).map((n) => ({
+      frequency: 660,
+      at: (start + n.at) * beat,
+      duration: n.length * beat * 0.9,
+    })),
+  );
+
 const MAX_CHOICES = 4;
 const MANY_CHOICES = 8;
 
@@ -533,16 +551,10 @@ export function buildQuestion(
 
     case DECK.rhythm: {
       const metre = item.startsWith("metre:") ? item.slice("metre:".length).replace("-", "/") : undefined;
-      const cell = CELLS_BY_ID[item];
-      const pattern = metre
-        ? metrePattern(metre)
-        : generatePattern(
-            cell.ternary ? ["tBeat", "tEighths"] : ["quarter", "eighths"],
-            item,
-          );
+      const { pattern, bpm } = metre
+        ? { pattern: metrePattern(metre), bpm: metre.endsWith("/8") ? 45 : 60 }
+        : cellBar(item);
       pattern.toleranceMs = slowTolerance(item);
-      const bpm = pattern.ternary || pattern.toleranceMs ? 45 : 60;
-      const beat = 60 / bpm;
       return {
         kind: "tap",
         prompt: "Tapez ce rythme après le décompte.",
@@ -550,18 +562,43 @@ export function buildQuestion(
         bpm,
         options: [],
         answer: item,
-        answerLabel: metre ? `Mesure à ${metre}` : t(cell.labelKey),
-        play: () =>
-          playTones(
-            pattern.cells.flatMap(({ cell: c, beat: start }) =>
-              cellSounds(c)
-                .map((n) => ({
-                  frequency: 660,
-                  at: (start + n.at) * beat,
-                  duration: n.length * beat * 0.9,
-                })),
-            ),
-          ),
+        answerLabel: metre ? `Mesure à ${metre}` : t(CELLS_BY_ID[item].labelKey),
+        play: () => playTones(rhythmTones(pattern, 60 / bpm)),
+      };
+    }
+
+    case DECK.heardRhythm: {
+      const { pattern, bpm } = cellBar(item);
+      const beat = 60 / bpm;
+      const bars = [pattern, ...similarPatterns(pattern, item, poolIds, MAX_CHOICES - 1)];
+      return {
+        kind: "choice",
+        prompt: "Une mesure de décompte, puis un rythme. Lequel entendez-vous ?",
+        pattern,
+        options: shuffle(
+          bars.map((bar, i) => ({
+            id: String(i),
+            label: bar.cells.map(({ cell }) => t(cell.labelKey)).join(" – "),
+            pattern: bar,
+          })),
+        ),
+        answer: "0",
+        answerLabel: t(CELLS_BY_ID[item].labelKey),
+        // The pulse goes on under the rhythm: silences could not be told without it.
+        play: (id = "0") =>
+          playTones([
+            ...Array.from({ length: 2 * pattern.beats }, (_, i) => ({
+              frequency: i % pattern.beats === 0 ? 1600 : 1100,
+              at: i * beat,
+              duration: 0.05,
+            })),
+            ...rhythmTones(bars[Number(id)], beat).map((tone) => ({
+              ...tone,
+              at: tone.at + pattern.beats * beat,
+            })),
+          ]),
+        autoplay: true,
+        comparable: true,
       };
     }
 

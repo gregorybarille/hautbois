@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ThemeToggle } from "@/shared/components";
+import { Backup } from "./Backup";
 import { Profile, ProfileFields } from "./ProfileFields";
 
 export const Settings = (profile: Profile) => {
@@ -12,7 +13,7 @@ export const Settings = (profile: Profile) => {
         <span className="font-semibold">{t("settings.theme")}</span>
         <ThemeToggle />
       </div>
-      <p className="text-sm text-muted-foreground">{t("settings.data")}</p>
+      <Backup onRestored={() => window.location.reload()} />
     </div>
   );
 };
