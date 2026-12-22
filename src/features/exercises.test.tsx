@@ -420,7 +420,7 @@ test("session: a new card is shown with its answer, then asked", () => {
   show(<Session {...sessionProps} skillId="1C1-tonique" />);
   expect(host.textContent).toContain("Do majeur");
   click(button("J'ai compris"));
-  expect(host.textContent).toContain("Quelle est la tonique ?");
+  expect(host.textContent).toContain("Quelle est la tonique");
   click(button("Do"));
   click(button("Suivant"));
   expect(host.textContent).toContain("Séance terminée !");
@@ -574,4 +574,49 @@ test("session: after a mistake, the wrong note is also named in words", () => {
   show(<Session {...sessionProps} skillId="1C1-erreur" />);
   click(host.querySelector('[role="button"]')!); // the first note is never wrong
   expect(host.textContent).toMatch(/Fausse note : la [234]e/);
+});
+
+test.each(["dictee|2C4", "groupe|2C4"])("session: the seven notes of %s fit on a phone", (id) => {
+  vi.stubGlobal("AudioContext", class {});
+  vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  vi.spyOn(synth, "stopSequence").mockImplementation(() => {});
+  const skillId = `2C4-${id.split("|")[0]}`;
+  for (let i = 0; i < 10; i++) {
+    show(<Session key={i} {...sessionProps} level="2C4" skillId={skillId} />); // shows the answer
+    const heads = [...host.querySelectorAll("ellipse")].map((e) => Number(e.getAttribute("cx")));
+    expect(heads).toHaveLength(7);
+    expect(Math.max(...heads)).toBeLessThan(300);
+  }
+});
+
+test("the notes of a triplet are evenly spaced", () => {
+  const cells = [{ cell: CELLS_BY_ID.quarterTriplet, beat: 2 }];
+  show(
+    <RhythmNotation
+      pattern={{ cells, onsets: [2, 8 / 3, 10 / 3], beats: 4, ternary: false }}
+      activeBeat={null}
+      onsetStatus={() => null}
+    />,
+  );
+  const [a, b, c] = [...host.querySelectorAll("ellipse")].map((e) => Number(e.getAttribute("cx")));
+  expect(c - b).toBeCloseTo(b - a);
+});
+
+test("session: a transposition shows the tune and its transposed version, each with its sound", () => {
+  vi.stubGlobal("AudioContext", class {});
+  const play = vi.spyOn(synth, "playSequence").mockImplementation(() => {});
+  vi.spyOn(synth, "stopSequence").mockImplementation(() => {});
+  show(<Session {...sessionProps} level="2C3" skillId="2C3-transpose" />);
+  expect(host.querySelectorAll("ellipse")).toHaveLength(8);
+  const original = play.mock.lastCall![0] as number[];
+  click(button("Version transposée"));
+  const moved = play.mock.lastCall![0] as number[];
+  const shifts = moved.map((f, i) => Math.round(12 * Math.log2(f / original[i])));
+  expect(new Set(shifts)).toEqual(new Set([2])); // Do to Ré
+});
+
+test("the staff names its notes with the alterations of the key", () => {
+  show(<MusicScore notes={["Mi Aigu", "Sol"]} signature={["Si♭", "Mi♭"]} onNoteClick={noop} />);
+  const names = [...host.querySelectorAll('[role="button"]')].map((n) => n.getAttribute("aria-label"));
+  expect(names).toEqual(["Mi♭ Aigu", "Sol"]);
 });

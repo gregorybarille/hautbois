@@ -1,11 +1,22 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef } from "react";
-import { noteStep, parseNote } from "../../music/notes";
+import { noteStep, parseNote, withSignature } from "../../music/notes";
 
-export type Clef = "sol" | "fa";
+export type Clef = "sol" | "fa" | "ut1" | "ut3" | "ut4";
+
+// How many steps higher than in the treble clef the same note sits.
+const CLEF_SHIFT: Record<Clef, number> = { sol: 0, ut1: 2, ut3: 6, ut4: 8, fa: 12 };
+
+// Treble-staff steps of the alterations of a key signature, in order.
+const SHARP_STEPS = [0, 3, -1, 2, 5, 1, 4];
+const FLAT_STEPS = [4, 1, 5, 2, 6, 3, 7];
+const SIGNATURE_SPACING = 10;
 
 interface MusicScoreProps {
   notes: string[];
   clef?: Clef;
+  // Alterations of the key, in order.
+  // shortcut: placed for the treble and bass clefs, add the C clefs when needed.
+  signature?: string[];
   activeNote?: string;
   // Position to keep in view, for staves where a note can appear twice.
   // Defaults to the position of activeNote.
@@ -19,9 +30,29 @@ interface MusicScoreProps {
   children?: ReactNode;
 }
 
+// Drawn, not text: few fonts have 𝄡. Its middle is on the line of Do.
+const CClef = ({ y, color }: { y: number; color: string }) => (
+  <g transform={`translate(0 ${y})`} fill={color} stroke={color}>
+    <rect x={9} y={-20} width={4} height={40} stroke="none" />
+    <line x1={17} y1={-20} x2={17} y2={20} strokeWidth={1.5} />
+    {[1, -1].map((side) => (
+      <g key={side} transform={`scale(1 ${side})`}>
+        <path
+          d="M 18 0 Q 24 -2 24 -8 C 27 -2, 37 -3, 37 -11 C 37 -20, 27 -22, 24 -16"
+          fill="none"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
+        <circle cx={25} cy={-14.5} r={2} stroke="none" />
+      </g>
+    ))}
+  </g>
+);
+
 export const MusicScore = ({
   notes,
   clef = "sol",
+  signature = [],
   activeNote,
   activeIndex = activeNote ? notes.indexOf(activeNote) : -1,
   onNoteClick,
@@ -32,10 +63,9 @@ export const MusicScore = ({
 }: MusicScoreProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // The same note sits 12 steps higher in the bass clef.
   const stepOf = (name: string) => {
     const step = noteStep(name);
-    return step === null || clef === "sol" ? step : step - 12;
+    return step === null ? step : step - CLEF_SHIFT[clef];
   };
 
   // Top staff line; pushed down when notes climb past Si Aigu (step -3) so
@@ -44,7 +74,8 @@ export const MusicScore = ({
   const STAFF_Y_START = 35 - topStep * 5;
   const LINE_SPACING = 10; // Space between lines
   const STEP_HEIGHT = LINE_SPACING / 2; // 5px per note step
-  const START_OFFSET = 60; // Space for Clef
+  // Space for the clef and the key signature
+  const START_OFFSET = 60 + signature.length * SIGNATURE_SPACING;
 
   const width = START_OFFSET + notes.length * noteSpacing + 40;
   const height = STAFF_Y_START + 110;
@@ -55,7 +86,7 @@ export const MusicScore = ({
     if (!container || activeIndex < 0) return;
     const x = START_OFFSET + activeIndex * noteSpacing;
     container.scrollLeft = x - container.clientWidth / 2;
-  }, [activeIndex, noteSpacing]);
+  }, [activeIndex, noteSpacing, START_OFFSET]);
 
   // Colors based on mode
   const staffColor = darkMode ? "#64748b" : "#334155"; // slate-500 / slate-700
@@ -116,6 +147,11 @@ export const MusicScore = ({
           >
             𝄞
           </text>
+        ) : clef !== "fa" ? (
+          <CClef
+            y={STAFF_Y_START + (noteStep("Do")! - CLEF_SHIFT[clef]) * STEP_HEIGHT}
+            color={baseNoteColor}
+          />
         ) : (
           // Drawn, not text: few fonts place 𝄢 with its dots around the Fa line.
           <g fill={baseNoteColor}>
@@ -131,6 +167,24 @@ export const MusicScore = ({
             <circle cx={39} cy={STAFF_Y_START + 15} r={2} />
           </g>
         )}
+
+        {signature.map((name, i) => {
+          const flat = name.endsWith("♭");
+          const step = (flat ? FLAT_STEPS : SHARP_STEPS)[i] + (clef === "fa" ? 2 : 0);
+          return (
+            <text
+              key={name}
+              x={50 + i * SIGNATURE_SPACING}
+              y={STAFF_Y_START + step * STEP_HEIGHT + 5}
+              fontFamily="serif"
+              fontSize={18}
+              fill={baseNoteColor}
+              textAnchor="middle"
+            >
+              {flat ? "♭" : "♯"}
+            </text>
+          );
+        })}
 
         {notes.map((noteName, index) => {
           const step = stepOf(noteName);
@@ -189,7 +243,7 @@ export const MusicScore = ({
               {...(onNoteClick && {
                 role: "button",
                 tabIndex: 0,
-                "aria-label": noteName,
+                "aria-label": withSignature(noteName, signature),
                 "aria-pressed": index === activeIndex,
                 style: { cursor: "pointer" },
                 onClick: () => onNoteClick(noteName, index),

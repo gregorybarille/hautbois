@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { naturalsBetween, noteSemitone } from "@/shared/music/notes";
 import { LEVEL_IDS, READING } from "./curriculum";
-import { alterMelody, drawMelody } from "./melody";
+import { TUNE_KEYS, alterMelody, drawMelody, inKey } from "./melody";
 
-const LARGEST = { "1C1": 1, "1C2": 2, "1C3": 4, "1C4": 7 };
+const LARGEST = { "1C1": 1, "1C2": 2, "1C3": 4, "1C4": 7, "2C1": 5, "2C2": 5, "2C3": 7, "2C4": 7 };
 
 test.each(LEVEL_IDS)("%s tunes stay within the level's range and leaps", (level) => {
   for (const clef of ["sol", "fa"] as const) {
@@ -48,6 +48,7 @@ test.each([
   ["1C2", [2]],
   ["1C3", [4]],
   ["1C4", [3, 7]],
+  ["2C1", [5]],
 ] as const)("%s tunes contain a leap that is new at that level", (level, fresh) => {
   for (const { notes, leaps } of draws(level))
     expect(leaps.some((l) => (fresh as readonly number[]).includes(l)), notes.join()).toBe(true);
@@ -66,4 +67,17 @@ test.each(LEVEL_IDS)("%s tunes to listen to stay out of the lowest notes", (leve
     const other = alterMelody(notes, level, clef, true).notes;
     expect(Math.min(...other.map((n) => noteSemitone(n)!))).toBeGreaterThanOrEqual(-12);
   }
+});
+
+test.each(LEVEL_IDS)("%s tunes sound in their key, without a tritone", (level) => {
+  for (const key of TUNE_KEYS[level])
+    for (let i = 0; i < 100; i++) {
+      const sounds = drawMelody(level, "sol", true, key).map((n) => noteSemitone(inKey(n, key))!);
+      const tonic = noteSemitone(key.root)!;
+      const degrees = sounds.map((n) => (((n - tonic) % 12) + 12) % 12);
+      expect([0, 4, 7]).toContain(degrees[0]);
+      for (const degree of degrees) expect([0, 2, 4, 5, 7, 9, 11]).toContain(degree);
+      for (let j = 1; j < sounds.length; j++)
+        expect(Math.abs(sounds[j] - sounds[j - 1])).not.toBe(6);
+    }
 });

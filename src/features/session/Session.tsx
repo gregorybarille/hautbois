@@ -16,7 +16,7 @@ import { useRound } from "@/shared/progress/useRound";
 import { InstrumentConfig } from "@/shared/instruments";
 import { TapScore, cellPassed } from "@/shared/music/rhythm";
 import { LevelId, skillsFor } from "@/shared/curriculum/curriculum";
-import { buildQuestion } from "@/shared/curriculum/question";
+import { Staff, buildQuestion } from "@/shared/curriculum/question";
 import { Plan, Step, planDay, planSkill, planSteps } from "@/shared/curriculum/session";
 
 const FEW_CHOICES_BELOW_BOX = 2;
@@ -29,6 +29,14 @@ interface SessionProps {
   onClose: () => void;
   onAgain: () => void;
 }
+
+// Long tunes are drawn closer together, so that the last note shows on a phone.
+const PHONE_STAFF_WIDTH = 290;
+const spacingFor = ({ notes, signature = [] }: Staff) =>
+  Math.min(
+    notes.length > 2 ? 48 : 80,
+    (PHONE_STAFF_WIDTH - 60 - 10 * signature.length) / Math.max(1, notes.length - 1),
+  );
 
 export const Session = ({
   instrument,
@@ -152,7 +160,7 @@ export const Session = ({
 
   const teaching = step.mode === "teach";
   const showAnswer = teaching || revealed;
-  const staffNotes = (answer && question.solution) || question.staff?.notes || [];
+  const staff = ((answer || teaching) && question.solution) || question.staff;
   const stavesToChoose = !teaching && question.options.some((o) => o.notes);
   const wrong = answer !== null && !answer.correct;
 
@@ -184,7 +192,7 @@ export const Session = ({
             {teaching && <Badge>{t("session.new")}</Badge>}
             {step.mode === "retry" && <Badge variant="outline">{t("session.retry")}</Badge>}
             <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
-              {teaching ? step.skill.title : question.prompt}
+              {(teaching ? step.skill.title : question.prompt).replace(/ ([?:])/g, "\u00a0$1")}
             </h1>
           </div>
 
@@ -192,11 +200,12 @@ export const Session = ({
             <p className="py-4 text-center text-4xl font-bold">{question.text}</p>
           )}
 
-          {question.staff && !stavesToChoose && (question.kind !== "reveal" || showAnswer) && (
+          {staff && !stavesToChoose && (question.kind !== "reveal" || showAnswer) && (
             <MusicScore
-              notes={staffNotes}
-              clef={question.staff.clef}
-              noteSpacing={staffNotes.length > 2 ? 48 : 80}
+              notes={staff.notes}
+              clef={staff.clef}
+              signature={staff.signature}
+              noteSpacing={spacingFor(staff)}
               onNoteClick={
                 question.kind === "spot" && !teaching && !answer
                   ? (_, i) => grade(String(i), String(i) === question.answer)
@@ -288,6 +297,26 @@ export const Session = ({
               {...question.sequence}
               onDone={(correct) => grade("", correct)}
             />
+          )}
+
+          {question.result && (teaching || answer) && (
+            <>
+              <MusicScore
+                notes={question.result.staff.notes}
+                clef={question.result.staff.clef}
+                signature={question.result.staff.signature}
+                noteSpacing={spacingFor(question.result.staff)}
+                darkMode={darkMode}
+              />
+              <Button
+                variant="outline"
+                className="h-11 self-center"
+                onClick={question.result.play}
+              >
+                <Volume2 className="size-4" />
+                {t("session.hearTransposed")}
+              </Button>
+            </>
           )}
 
           {wrong && question.kind === "spot" && (

@@ -1,4 +1,9 @@
+// @vitest-environment jsdom
+import i18n from "@/shared/i18n/config";
 import { expect, test } from "vitest";
+import { skillsFor } from "@/shared/curriculum/curriculum";
+import { buildQuestion } from "@/shared/curriculum/question";
+import { INSTRUMENTS } from "@/shared/instruments";
 import {
   CELLS_BY_ID,
   RHYTHM_CELL_TYPE_IDS,
@@ -8,6 +13,13 @@ import {
   generatePattern,
   scoreTaps,
 } from "./rhythm";
+
+const tapQuestion = (id: string) => {
+  const skill = skillsFor(INSTRUMENTS.flute).find(
+    (s) => s.deck === "srs2-rhythm" && s.items.includes(id),
+  )!;
+  return buildQuestion(skill, id, INSTRUMENTS.flute, i18n.t);
+};
 
 const BEAT = 750; // 80 BPM
 const ONSETS = [0, 1, 1.25, 1.5, 1.75, 2, 3, 3.75];
@@ -94,15 +106,24 @@ test.each([
   ["eighthRest", [0, 0.5]],
   ["dottedQuarter", [0, 1]],
   ["rest", [0]],
+  ["quarterTriplet", [0, 0.5, 1.5]],
+  ["reverseDotted", [0, 0.75]],
+  ["tDuplet", [0, 2 / 3]],
+  ["tEighthQuarter", [0, 2 / 3]],
 ])("%s played as another rhythm does not pass", (id, played) => {
   for (let i = 0; i < 50; i++) {
     const pattern = generatePattern(["quarter", "eighths"], id);
-    const { beat } = pattern.cells.find(({ cell }) => cell.id === id)!;
-    const length = id === "dottedQuarter" ? 2 : 1;
+    const { beat, cell } = pattern.cells.find(({ cell }) => cell.id === id)!;
+    const length = cellBeats(cell);
+    const beatMs = 60000 / (cell.ternary || cell.tuplet ? 45 : 60); // as asked in a session
     const others = pattern.onsets.filter((o) => o < beat || o >= beat + length);
     const wrong = [...others, ...played.map((at) => beat + at)];
     const result = (taps: number[]) =>
-      cellPassed(pattern, id, scoreTaps(pattern.onsets, taps.map((o) => o * 1000), 1000));
+      cellPassed(
+        pattern,
+        id,
+        scoreTaps(pattern.onsets, taps.map((o) => o * beatMs), beatMs, pattern.beats),
+      );
     expect(result(wrong)).toBe(false);
     expect(result(pattern.onsets)).toBe(true);
   }
@@ -152,4 +173,61 @@ test.each([
   expect(passed(onsets)).toBe(true);
   expect(passed([...onsets.slice(1), silent])).toBe(false);
   expect(passed([...onsets.slice(1), silent - 0.03])).toBe(false);
+});
+
+// Taps 25 ms off, as nobody taps exactly.
+test.each([
+  ["syncopette", [0, 1 / 3, 2 / 3]],
+  ["reverseDotted", [0, 1 / 3]],
+  ["sixteenthRest", [1 / 3, 2 / 3, 0.9]],
+  ["quarterTriplet", [0, 0.75, 1.5]],
+  ["quarterTriplet", [0, 0.5, 1.5]],
+  ["tEighthTwoSixteenths", [0, 0.25, 0.5, 0.75]],
+  ["tEighthQuarter", [0, 0.5]],
+  ["tDuplet", [0, 2 / 3]],
+  ["tDuplet", [0, 1 / 3]],
+])("in cycle 2, %s is told from a close rhythm (%j)", (id, wrong) => {
+  for (let i = 0; i < 20; i++) {
+    const { pattern, bpm } = tapQuestion(id);
+    const beatMs = 60000 / bpm!;
+    const { beat, cell } = pattern!.cells.find((c) => c.cell.id === id)!;
+    const passed = (at: number[]) =>
+      cellPassed(
+        pattern!,
+        id,
+        scoreTaps(
+          pattern!.onsets,
+          [...pattern!.onsets.filter((o) => o < beat || o >= beat + cellBeats(cell)), ...at.map((b) => beat + b)].map((b) => b * beatMs),
+          beatMs,
+          pattern!.beats,
+          pattern!.toleranceMs,
+        ),
+      );
+    const right = cellSounds(cell).map((n) => n.at);
+    expect(passed(right.map((b, j) => b + ((j % 2 ? 60 : -60) / beatMs)))).toBe(true);
+    for (const off of [-25, 25]) expect(passed(wrong.map((b, j) => b + (j ? off / beatMs : 0)))).toBe(false);
+  }
+});
+
+test("a bar asked for its metre must be entirely right", () => {
+  const cells = ["quarter", "rest", "quarter", "eighths", "quarter"].map((id, beat) => ({
+    cell: CELLS_BY_ID[id],
+    beat,
+  }));
+  const pattern = { cells, onsets: [0, 2, 3, 3.5, 4], beats: 5, ternary: false };
+  const passed = (at: number[]) =>
+    cellPassed(pattern, "metre:5-4", scoreTaps(pattern.onsets, at.map((b) => b * 1000), 1000, 5));
+  expect(passed([0, 2, 3, 3.5, 4])).toBe(true);
+  expect(passed([0, 1, 2, 3, 3.5])).toBe(false); // struck the rest, missed the last note
+  expect(passed([0, 2, 3, 3.5])).toBe(false);
+});
+
+test("a quarter-note triplet stays in one half of the bar", () => {
+  for (let i = 0; i < 100; i++)
+    for (const { cells } of [
+      generatePattern(["quarter", "eighths"], "quarterTriplet"),
+      generatePattern(["quarter", "quarterTriplet"]),
+    ])
+      for (const { cell, beat } of cells)
+        if (cell.id === "quarterTriplet") expect(beat % 2).toBe(0);
 });
