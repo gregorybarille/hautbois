@@ -11,6 +11,7 @@ const TOOL_VIEWS = [
   "scales",
   "earTraining",
   "rhythm",
+  "metronome",
 ] as const;
 const VIEWS = ["today", "path", "tools", "settings", "session", ...TOOL_VIEWS] as const;
 export type View = (typeof VIEWS)[number];

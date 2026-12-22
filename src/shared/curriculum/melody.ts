@@ -92,6 +92,7 @@ export function drawMelody(
   clef: Clef,
   heard = false,
   key = DO_MAJOR,
+  length = LENGTH[level],
 ): string[] {
   const range = rangeOf(level, clef, heard, key);
   const scale = keyNotes(key);
@@ -102,7 +103,7 @@ export function drawMelody(
   const semitones = range.map((note) => noteSemitone(inKey(note, key))!);
   for (;;) {
     const places = [pick(starts)];
-    while (places.length < LENGTH[level]) {
+    while (places.length < length) {
       const from = places[places.length - 1];
       const next = MOVES[level]
         .flatMap((move) => [from - move, from + move])

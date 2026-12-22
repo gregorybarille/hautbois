@@ -489,6 +489,10 @@ const RHYTHM: Record<LevelId, SkillSpec[]> = {
 const cellsOf = (level: LevelId) =>
   RHYTHM[level].flatMap(([, items]) => items).filter((id) => !id.startsWith("metre:"));
 
+// The rhythms met by the end of a level.
+export const rhythmsMet = (level: LevelId) =>
+  LEVEL_IDS.slice(0, LEVEL_IDS.indexOf(level) + 1).flatMap(cellsOf);
+
 // The rhythms of the level, to find by ear among those met so far.
 const rhythmDictationSkill = (level: LevelId): Skill => ({
   id: `${level}-rhythm-dictation`,
@@ -497,10 +501,11 @@ const rhythmDictationSkill = (level: LevelId): Skill => ({
   title: "Dictée de rythme",
   deck: DECK.heardRhythm,
   items: cellsOf(level),
-  pool: LEVEL_IDS.slice(0, LEVEL_IDS.indexOf(level) + 1).flatMap(cellsOf),
+  pool: rhythmsMet(level),
   sound: true,
 });
 
+const TIMES = ["temps:2", "temps:3", "temps:4"];
 const CHORDS = ["accord:M", "accord:m", "accord:dim", "accord:aug"];
 const EAR: Record<LevelId, SkillSpec[]> = {
   "1C1": [
@@ -515,7 +520,7 @@ const EAR: Record<LevelId, SkillSpec[]> = {
   ],
   "1C3": [["Quarte ou quinte", ["cmp:5", "cmp:7"]]],
   "1C4": [["Cadences", ["cadence:parfaite", "cadence:demi"]]],
-  "2C1": [],
+  "2C1": [["Mesure à l'écoute : 2, 3 ou 4 temps", TIMES]],
   "2C2": [
     ["Accords diminué et augmenté", ["accord:dim", "accord:aug"], CHORDS],
     ["Gammes mineures", ["gamme:naturelle", "gamme:harmonique", "gamme:melodique"]],
@@ -533,6 +538,7 @@ const EAR: Record<LevelId, SkillSpec[]> = {
       "Renversements de l'accord majeur",
       ["renversement:5", "renversement:6", "renversement:64"],
     ],
+    ["Mesure à l'écoute : 5 temps", ["temps:5"], [...TIMES, "temps:5"]],
   ],
 };
 
@@ -607,16 +613,15 @@ const melodySkill = (
   family: FamilyId,
   title: string,
   exercise: string,
+  // Tunes to listen to stay in the two usual clefs.
+  clefs: string[] = exercise === "groupe" ? clefsOf(level) : ["sol", "fa"],
 ): Skill => ({
   id: `${level}-${exercise}`,
   level,
   family,
   title,
   deck: DECK.melody,
-  // Tunes to listen to stay in the two usual clefs.
-  items: (exercise === "groupe" ? clefsOf(level) : ["sol", "fa"]).map(
-    (clef) => `${exercise}|${level}|${clef}`,
-  ),
+  items: clefs.map((clef) => `${exercise}|${level}|${clef}`),
   sound: exercise !== "groupe",
 });
 
@@ -733,6 +738,13 @@ export function skillsFor(instrument: InstrumentConfig): Skill[] {
       ? melodySkill(level, "ear", "Reconnaître une mélodie", "fragment")
       : melodySkill(level, "ear", "Dictée de notes", "dictee"),
     rhythmDictationSkill(level),
+    ...(level.startsWith("2")
+      ? [melodySkill(level, "ear", "Dictée de notes et de rythme", "rythmee")]
+      : []),
+    // From the 2nd year: earlier, too few keys share a note.
+    ...(["2C2", "2C3", "2C4"].includes(level)
+      ? [melodySkill(level, "ear", "Trouver la tonalité", "tonalite", ["sol"])]
+      : []),
     ...choiceSkills(level, DECK.intervals),
     ...keySkills(level),
     ...vocabularySkills(level),

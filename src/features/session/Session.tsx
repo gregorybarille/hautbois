@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Eye, Volume2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { MusicScore } from "@/shared/components/music/MusicScore";
@@ -14,7 +15,7 @@ import { isAudioSupported, stopSequence } from "@/shared/audio/synth";
 import { getCard, loadDeck, review } from "@/shared/srs/scheduler";
 import { useRound } from "@/shared/progress/useRound";
 import { InstrumentConfig } from "@/shared/instruments";
-import { TapScore, cellPassed } from "@/shared/music/rhythm";
+import { RhythmPattern, TapScore, cellPassed } from "@/shared/music/rhythm";
 import { LevelId, skillsFor } from "@/shared/curriculum/curriculum";
 import { Staff, buildQuestion } from "@/shared/curriculum/question";
 import { Plan, Step, planDay, planSkill, planSteps } from "@/shared/curriculum/session";
@@ -61,6 +62,7 @@ export const Session = ({
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState<ChoiceAnswer | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [rhythm, setRhythm] = useState<ChoiceAnswer | null>(null); // chosen before the notes
   const [score, setScore] = useState({ correct: 0, total: 0 });
 
   const step = steps[index] as Step | undefined;
@@ -86,6 +88,10 @@ export const Session = ({
   // Play each new sound once; a note on the staff stays silent until asked, as
   // hearing it is not the exercise.
   const heading = useRef<HTMLHeadingElement>(null);
+  // The button of the chosen rhythm goes away, and the title changes.
+  useEffect(() => {
+    if (rhythm) heading.current?.focus();
+  }, [rhythm]);
   useEffect(() => {
     heading.current?.focus();
     if (question?.play && (question.autoplay || step?.mode === "teach")) question.play();
@@ -124,6 +130,7 @@ export const Session = ({
     setIndex((i) => i + 1);
     setAnswer(null);
     setRevealed(false);
+    setRhythm(null);
   };
 
   const learnt = plan.fresh.map(({ skill, items }) => ({ skill, count: items.length }));
@@ -167,7 +174,19 @@ export const Session = ({
 
   const teaching = step.mode === "teach";
   const showAnswer = teaching || revealed;
-  const staff = ((answer || teaching) && question.solution) || question.staff;
+  const choosingRhythm = question.rhythm && !teaching && !rhythm ? question.rhythm : undefined;
+  const staff = choosingRhythm
+    ? undefined
+    : ((answer || teaching) && question.solution) || question.staff;
+  const bar = (pattern: RhythmPattern, highlight?: string) => (
+    <RhythmNotation
+      pattern={pattern}
+      activeBeat={null}
+      onsetStatus={() => null}
+      darkMode={darkMode}
+      highlight={highlight}
+    />
+  );
   const stavesToChoose = !teaching && question.options.some((o) => o.notes || o.pattern);
   const wrong = answer !== null && !answer.correct;
 
@@ -199,7 +218,7 @@ export const Session = ({
             {teaching && <Badge>{t("session.new")}</Badge>}
             {step.mode === "retry" && <Badge variant="outline">{t("session.retry")}</Badge>}
             <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
-              {(teaching ? step.skill.title : question.prompt).replace(/ ([?:])/g, "\u00a0$1")}
+              {(teaching ? step.skill.title : (choosingRhythm ?? question).prompt).replace(/ ([?:])/g, "\u00a0$1")}
             </h1>
           </div>
 
@@ -236,13 +255,7 @@ export const Session = ({
           {question.pattern &&
             (teaching ? (
               <div className="rounded-2xl border border-border bg-slate-50 p-2 dark:bg-slate-900">
-                <RhythmNotation
-                  pattern={question.pattern}
-                  activeBeat={null}
-                  onsetStatus={() => null}
-                  darkMode={darkMode}
-                  highlight={step.item}
-                />
+                {bar(question.pattern, step.item)}
               </div>
             ) : question.kind === "tap" && (
               <RhythmTap
@@ -277,12 +290,7 @@ export const Session = ({
               getId={(option) => option.id}
               getLabel={(option) =>
                 option.pattern ? (
-                  <RhythmNotation
-                    pattern={option.pattern}
-                    activeBeat={null}
-                    onsetStatus={() => null}
-                    darkMode={darkMode}
-                  />
+                  bar(option.pattern)
                 ) : option.notes && question.staff ? (
                   <MusicScore
                     notes={option.notes}
@@ -305,11 +313,43 @@ export const Session = ({
             />
           )}
 
-          {!teaching && question.sequence && (
+          {choosingRhythm && (
+            <ChoiceGrid
+              options={choosingRhythm.options}
+              getId={(option) => option.id}
+              getLabel={(option) => bar(option.pattern!)}
+              getName={(option) => option.label}
+              correctId={choosingRhythm.answer}
+              answer={null}
+              onAnswer={(id) =>
+                setRhythm({ chosen: id, correct: id === choosingRhythm.answer })
+              }
+              className="grid-cols-1 sm:grid-cols-2"
+            />
+          )}
+
+          {rhythm && (
+            <div>
+              <p
+                role="status"
+                className={cn(
+                  "text-center font-medium",
+                  rhythm.correct
+                    ? "text-green-700 dark:text-green-300"
+                    : "text-red-700 dark:text-red-300",
+                )}
+              >
+                {t(rhythm.correct ? "session.rhythmRight" : "session.rhythmWrong")}
+              </p>
+              {bar(question.pattern!)}
+            </div>
+          )}
+
+          {!teaching && !choosingRhythm && question.sequence && (
             <NoteEntry
               key={index}
               {...question.sequence}
-              onDone={(correct) => grade("", correct)}
+              onDone={(correct) => grade("", correct && rhythm?.correct !== false)}
             />
           )}
 
