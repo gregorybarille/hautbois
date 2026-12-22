@@ -190,6 +190,7 @@ export const MusicScore = ({
           const step = stepOf(noteName);
           if (step === null) return null;
           const accidental = parseNote(noteName)?.accidental ?? 0;
+          const natural = noteName.includes("♮");
 
           const x = START_OFFSET + index * noteSpacing;
           // Calculate Y based on step relative to top line (F5)
@@ -267,8 +268,8 @@ export const MusicScore = ({
 
               {renderLedgerLines()}
 
-              {/* Accidental (♯/♭/double sharp) to the left of the note head */}
-              {accidental !== 0 && (
+              {/* Accidental (♯/♭/♮/double sharp) to the left of the note head */}
+              {(accidental !== 0 || natural) && (
                 <text
                   x={x - 19}
                   y={cy + 5}
@@ -278,7 +279,7 @@ export const MusicScore = ({
                   textAnchor="middle"
                 >
                   {/* "×" stands in for 𝄪, which few fonts have. */}
-                  {accidental === 2 ? "×" : accidental === 1 ? "♯" : "♭"}
+                  {natural ? "♮" : accidental === 2 ? "×" : accidental === 1 ? "♯" : "♭"}
                 </text>
               )}
 

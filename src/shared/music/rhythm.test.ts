@@ -6,6 +6,7 @@ import { buildQuestion } from "@/shared/curriculum/question";
 import { INSTRUMENTS } from "@/shared/instruments";
 import {
   CELLS_BY_ID,
+  RHYTHM_CELL_TYPES,
   RHYTHM_CELL_TYPE_IDS,
   cellBeats,
   cellPassed,
@@ -231,3 +232,65 @@ test("a quarter-note triplet stays in one half of the bar", () => {
       for (const { cell, beat } of cells)
         if (cell.id === "quarterTriplet") expect(beat % 2).toBe(0);
 });
+
+// Every rhythm played in the place of every other one of its length, exactly and
+// with taps 30 ms off, except for the first two learnt, left easier.
+test.each(RHYTHM_CELL_TYPE_IDS)("%s is not passed by playing another rhythm", (id) => {
+  const right = CELLS_BY_ID[id];
+  const at = (cell: typeof right) => cellSounds(cell).map((n) => n.at);
+  const others = RHYTHM_CELL_TYPES.filter(
+    (cell) =>
+      Boolean(cell.ternary) === Boolean(right.ternary) &&
+      cellBeats(cell) === cellBeats(right) &&
+      at(cell).map((b) => b.toFixed(2)).join() !== at(right).map((b) => b.toFixed(2)).join() &&
+      // Known limit: a beginner's triplet is not told from a syncopette, learnt two years later.
+      !(id === "triplet" && cell.id === "syncopette"),
+  );
+  for (let i = 0; i < 20; i++) {
+    const { pattern, bpm } = tapQuestion(id);
+    const beatMs = 60000 / bpm!;
+    const { beat } = pattern!.cells.find((c) => c.cell.id === id)!;
+    const rest = pattern!.onsets.filter(
+      (o) => o < beat - 0.01 || o >= beat + cellBeats(right) - 0.01,
+    );
+    const passed = (beats: number[]) =>
+      cellPassed(
+        pattern!,
+        id,
+        scoreTaps(
+          pattern!.onsets,
+          [...rest, ...beats.map((b) => beat + b)].map((b) => b * beatMs),
+          beatMs,
+          pattern!.beats,
+          pattern!.toleranceMs,
+        ),
+      );
+    expect(passed(at(right))).toBe(true);
+    const offs = ["eighths", "sixteenths"].includes(id) ? [0] : [0, -30, 30];
+    for (const cell of others)
+      for (const off of offs)
+        expect(passed(at(cell).map((b, j) => b + (j ? off / beatMs : 0))), cell.id).toBe(false);
+  }
+});
+
+test.each([
+  "dotted",
+  "triplet",
+  "eighthTwoSixteenths",
+  "twoSixteenthsEighth",
+  "syncopation",
+  "tiedEighths",
+  "tEighths",
+  "tQuarterEighth",
+  "tSiciliana",
+])(
+  "%s still leaves a beginner 120 ms either way",
+  (id) => {
+    const { pattern, bpm } = tapQuestion(id);
+    const beatMs = 60000 / bpm!;
+    const taps = pattern!.onsets.map((o, i) => o * beatMs + (i % 2 ? 120 : -120));
+    const { beats, toleranceMs } = pattern!;
+    const score = scoreTaps(pattern!.onsets, taps, beatMs, beats, toleranceMs);
+    expect(cellPassed(pattern!, id, score)).toBe(true);
+  },
+);

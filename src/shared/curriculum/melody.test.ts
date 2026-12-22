@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { naturalsBetween, noteSemitone } from "@/shared/music/notes";
-import { LEVEL_IDS, READING } from "./curriculum";
+import { naturalsBetween, noteSemitone, noteStep } from "@/shared/music/notes";
+import { KEY_BY_NAME, LEVEL_IDS, READING } from "./curriculum";
 import { TUNE_KEYS, alterMelody, drawMelody, inKey } from "./melody";
 
 const LARGEST = { "1C1": 1, "1C2": 2, "1C3": 4, "1C4": 7, "2C1": 5, "2C2": 5, "2C3": 7, "2C4": 7 };
@@ -75,9 +75,45 @@ test.each(LEVEL_IDS)("%s tunes sound in their key, without a tritone", (level) =
       const sounds = drawMelody(level, "sol", true, key).map((n) => noteSemitone(inKey(n, key))!);
       const tonic = noteSemitone(key.root)!;
       const degrees = sounds.map((n) => (((n - tonic) % 12) + 12) % 12);
-      expect([0, 4, 7]).toContain(degrees[0]);
-      for (const degree of degrees) expect([0, 2, 4, 5, 7, 9, 11]).toContain(degree);
+      const minor = key.type !== "major";
+      expect(minor ? [0, 3, 7] : [0, 4, 7]).toContain(degrees[0]);
+      // In minor, the leading note is raised.
+      const scale = minor ? [0, 2, 3, 5, 7, 8, 11] : [0, 2, 4, 5, 7, 9, 11];
+      for (const degree of degrees) expect(scale).toContain(degree);
       for (let j = 1; j < sounds.length; j++)
         expect(Math.abs(sounds[j] - sounds[j - 1])).not.toBe(6);
+    }
+});
+
+test.each([
+  ["la mineur", "Sol#", "Sol#"],
+  ["do mineur", "Si♮", "Si"], // Si♭ is at the key
+  ["sol# mineur", "Fa##", "Fa##"], // Fa# is at the key
+])("in %s the leading note is written %s", (name, written, sounding) => {
+  const key = KEY_BY_NAME[name];
+  const base = written.replace(/[#♮]/g, "");
+  const drawn = Array.from({ length: 200 }, () => {
+    const notes = drawMelody("2C1", "sol", true, key);
+    return [...notes, ...alterMelody(notes, "2C1", "sol", true, key).notes];
+  }).flat();
+  const leading = drawn.filter((note) => note.startsWith(base));
+  expect(leading.length).toBeGreaterThan(0);
+  for (const note of leading) {
+    expect(note.split(" ")[0]).toBe(written);
+    expect(noteSemitone(inKey(note, key))).toBe(noteSemitone(note.replace(written, sounding)));
+  }
+});
+
+test.each(LEVEL_IDS.slice(4))("%s tunes in minor are easy to sing: no augmented second", (level) => {
+  const minors = TUNE_KEYS[level].filter((key) => key.type !== "major");
+  expect(minors.length).toBeGreaterThan(0);
+  for (const key of minors)
+    for (let i = 0; i < 100; i++) {
+      const notes = drawMelody(level, "sol", true, key);
+      const steps = notes.map((n) => noteStep(n)!);
+      const sounds = notes.map((n) => noteSemitone(inKey(n, key))!);
+      for (let j = 1; j < notes.length; j++)
+        if (Math.abs(steps[j] - steps[j - 1]) === 1)
+          expect(Math.abs(sounds[j] - sounds[j - 1]), notes.join()).toBeLessThan(3);
     }
 });

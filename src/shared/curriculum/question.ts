@@ -14,9 +14,8 @@ import {
   CELLS_BY_ID,
   RhythmPattern,
   cellSounds,
-  PRECISE_CELLS,
-  PRECISE_TOLERANCE_MS,
   generatePattern,
+  slowTolerance,
 } from "@/shared/music/rhythm";
 import {
   INTERVAL_BY_ID,
@@ -438,13 +437,13 @@ export function buildQuestion(
         return {
           ...base,
           kind: "notes",
-          prompt: "Écoutez et retrouvez les notes. La première est donnée.",
+          prompt: `Écoutez et retrouvez les notes${key.root === "Do" && key.type === "major" ? "" : `, en ${key.name}`}. La première est donnée.`,
           staff: { notes: notes.slice(0, 1), clef, signature },
           solution: base.staff,
           sequence: { expected: names, given: 1 },
           autoplay: true,
         };
-      const other = alterMelody(notes, level, clef, heardOnly);
+      const other = alterMelody(notes, level, clef, heardOnly, key);
       if (exercise === "erreur")
         return {
           ...base,
@@ -541,9 +540,8 @@ export function buildQuestion(
             cell.ternary ? ["tBeat", "tEighths"] : ["quarter", "eighths"],
             item,
           );
-      const precise = PRECISE_CELLS.includes(item);
-      if (precise) pattern.toleranceMs = PRECISE_TOLERANCE_MS;
-      const bpm = pattern.ternary || precise ? 45 : 60;
+      pattern.toleranceMs = slowTolerance(item);
+      const bpm = pattern.ternary || pattern.toleranceMs ? 45 : 60;
       const beat = 60 / bpm;
       return {
         kind: "tap",

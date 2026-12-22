@@ -101,7 +101,9 @@ export function parseNote(name: string): ParsedNote | null {
   }
 
   let accidental: ParsedNote["accidental"] = 0;
-  if (rest.endsWith("♭")) {
+  if (rest.endsWith("♮")) {
+    rest = rest.slice(0, -1); // cancels an alteration of the key
+  } else if (rest.endsWith("♭")) {
     accidental = -1;
     rest = rest.slice(0, -1);
   } else if (rest.endsWith("##")) {
@@ -117,8 +119,10 @@ export function parseNote(name: string): ParsedNote | null {
 }
 
 // The note as it sounds under a key signature ("Mi" with Mi♭ at the key: "Mi♭").
+// A note with its own alteration ignores the key.
 export function withSignature(note: string, signature: string[]): string {
   const base = parseNote(note)?.base;
+  if (/[#♭♮]/.test(note)) return note;
   const altered = signature.find((name) => parseNote(name)!.base === base);
   return altered && base ? note.replace(base, altered) : note;
 }
