@@ -1,24 +1,27 @@
-// Short tunes of natural notes for reading in groups, dictation and "find the
+// Short tunes for reading in groups, dictation and "find the
 // wrong note", using only the range and the leaps of a level.
 // Notes are named without the alterations of the key: the signature carries them.
-// shortcut: major keys only, add the raised leading note to dictate in minor.
+// In minor the leading note is always raised, and written so.
 import type { Clef } from "@/shared/components/music/MusicScore";
 import { naturalsBetween, noteSemitone, parseNote, withSignature } from "@/shared/music/notes";
 import { KEY_BY_NAME, Key, LevelId, READING, keyNotes, signatureOf } from "./curriculum";
 
 const DO_MAJOR = KEY_BY_NAME["Do majeur"];
-const majors = (...roots: string[]) => roots.map((root) => KEY_BY_NAME[`${root} majeur`]);
+const keys = (majors: string[], minors: string[]) => [
+  ...majors.map((root) => KEY_BY_NAME[`${root} majeur`]),
+  ...minors.map((root) => KEY_BY_NAME[`${root} mineur`]),
+];
 
-// Keys of the tunes to listen to.
+// Keys of the tunes to listen to, learnt at the levels before.
 export const TUNE_KEYS: Record<LevelId, Key[]> = {
   "1C1": [DO_MAJOR],
   "1C2": [DO_MAJOR],
   "1C3": [DO_MAJOR],
   "1C4": [DO_MAJOR],
-  "2C1": majors("Sol", "Fa", "Ré", "Si♭"),
-  "2C2": majors("Ré", "Si♭", "La", "Mi♭"),
-  "2C3": majors("La", "Mi♭", "Mi", "La♭"),
-  "2C4": majors("Mi", "La♭", "Si", "Ré♭"),
+  "2C1": keys(["Sol", "Fa", "Ré", "Si♭"], ["la", "ré", "mi", "sol"]),
+  "2C2": keys(["Ré", "Si♭", "La", "Mi♭"], ["sol", "si", "fa#", "do"]),
+  "2C3": keys(["La", "Mi♭", "Mi", "La♭"], ["fa#", "do", "do#", "fa"]),
+  "2C4": keys(["Mi", "La♭", "Si", "Ré♭"], ["do#", "fa", "sol#", "si♭"]),
 };
 
 // The note as it sounds in the key.
@@ -62,9 +65,25 @@ const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length
 // Phone speakers barely play the notes below: tunes to listen to avoid them.
 const LOWEST_HEARD = -12;
 
-const rangeOf = (level: LevelId, clef: Clef, heard: boolean) => {
+// Semitones of each leap: the others (tritone, augmented second...) are hard to sing.
+const SINGABLE: Record<number, number[]> = {
+  1: [1, 2],
+  2: [3, 4],
+  3: [5],
+  4: [7],
+  5: [8, 9],
+  7: [12],
+};
+
+// The notes a tune may use, as written under the key signature.
+const rangeOf = (level: LevelId, clef: Clef, heard: boolean, key: Key) => {
   const [low, high] = READING[level][clef]!;
-  return naturalsBetween(heard ? Math.max(low, LOWEST_HEARD) : low, high);
+  const range = naturalsBetween(heard ? Math.max(low, LOWEST_HEARD) : low, high);
+  if (key.type === "major") return range;
+  const leading = keyNotes(key)[6];
+  const { base, accidental } = parseNote(leading)!;
+  const written = accidental === 0 && signatureOf(key).includes(`${base}♭`) ? `${base}♮` : leading;
+  return range.map((note) => (parseNote(note)!.base === base ? note.replace(base, written) : note));
 };
 
 // A tune starting on a note of the tonic chord, which is easy to place.
@@ -74,7 +93,7 @@ export function drawMelody(
   heard = false,
   key = DO_MAJOR,
 ): string[] {
-  const range = rangeOf(level, clef, heard);
+  const range = rangeOf(level, clef, heard, key);
   const scale = keyNotes(key);
   const chord = [0, 2, 4].map((degree) => parseNote(scale[degree])!.base);
   const starts = range.flatMap((note, i) =>
@@ -90,7 +109,9 @@ export function drawMelody(
         .filter(
           (place) =>
             range[place] !== undefined &&
-            Math.abs(semitones[place] - semitones[from]) !== 6, // no tritone
+            SINGABLE[Math.abs(place - from)].includes(
+              Math.abs(semitones[place] - semitones[from]),
+            ),
         );
       places.push(pick(next));
     }
@@ -110,8 +131,9 @@ export function alterMelody(
   level: LevelId,
   clef: Clef,
   heard = false,
+  key = DO_MAJOR,
 ): { notes: string[]; index: number } {
-  const range = rangeOf(level, clef, heard);
+  const range = rangeOf(level, clef, heard, key);
   const index = 1 + Math.floor(Math.random() * (notes.length - 1));
   const from = range.indexOf(notes[index]);
   const other = pick(

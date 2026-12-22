@@ -80,7 +80,7 @@ export const RHYTHM_CELL_TYPES: RhythmCell[] = [
 
 // Cells so close to another rhythm that they are asked slowly, with a tolerance
 // smaller than the gap between the two (a twelfth of a beat: 111 ms at 45 bpm).
-export const PRECISE_CELLS = [
+const PRECISE_CELLS = [
   "syncopette",
   "reverseDotted",
   "quarterTriplet",
@@ -92,7 +92,31 @@ export const PRECISE_CELLS = [
   "tEighthQuarter",
   "tDuplet",
 ];
-export const PRECISE_TOLERANCE_MS = 80;
+const PRECISE_TOLERANCE_MS = 80;
+
+// Told apart by a sixth of a beat or so (222 ms at 45 bpm): asked slowly too, but
+// beginners keep a wider tolerance.
+// shortcut: a triplet still accepts a syncopette, make it precise if that matters.
+const CLOSE_CELLS = [
+  "dotted",
+  "triplet",
+  "eighthTwoSixteenths",
+  "twoSixteenthsEighth",
+  "syncopation",
+  "tiedEighths",
+  "tEighths",
+  "tQuarterEighth",
+  "tSiciliana",
+];
+const CLOSE_TOLERANCE_MS = 150;
+
+// The tolerance of a cell asked slowly, or undefined for the usual one.
+export const slowTolerance = (id: string) =>
+  PRECISE_CELLS.includes(id)
+    ? PRECISE_TOLERANCE_MS
+    : CLOSE_CELLS.includes(id)
+      ? CLOSE_TOLERANCE_MS
+      : undefined;
 
 // Two-beat cells only written within one half of a 4/4 bar.
 const HALF_BAR_CELLS = ["halfRest", "quarterTriplet"];
