@@ -23,4 +23,8 @@ export interface InstrumentConfig {
   NoteChart: (props: NoteChartProps) => ReactNode;
   // FingeringHelper layout: "tall" charts sit beside the staff, "wide" below.
   layout: "tall" | "wide";
+  // Semitones from the written to the sounding pitch (transposing instruments).
+  transpose?: number;
+  // The charts are chords named after their root, not single notes.
+  chordCharts?: boolean;
 }

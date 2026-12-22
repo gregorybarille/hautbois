@@ -189,17 +189,18 @@ export const MusicScore = ({
 
               {renderLedgerLines()}
 
-              {/* Accidental (♯/♭) to the left of the note head */}
+              {/* Accidental (♯/♭/double sharp) to the left of the note head */}
               {accidental !== 0 && (
                 <text
                   x={x - 19}
                   y={cy + 5}
                   fontFamily="serif"
-                  fontSize="16"
+                  fontSize={accidental === 2 ? 20 : 16}
                   fill={currentNoteColor}
                   textAnchor="middle"
                 >
-                  {accidental === 1 ? "♯" : "♭"}
+                  {/* "×" stands in for 𝄪, which few fonts have. */}
+                  {accidental === 2 ? "×" : accidental === 1 ? "♯" : "♭"}
                 </text>
               )}
 

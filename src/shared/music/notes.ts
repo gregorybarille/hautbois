@@ -22,7 +22,7 @@ const REGISTER_SUFFIXES: Record<Register, string> = {
 
 export interface ParsedNote {
   base: NoteBase;
-  accidental: -1 | 0 | 1; // ♭ / natural / #
+  accidental: -1 | 0 | 1 | 2; // ♭ / natural / # / ##
   register: Register;
 }
 
@@ -93,6 +93,9 @@ export function parseNote(name: string): ParsedNote | null {
   if (rest.endsWith("♭")) {
     accidental = -1;
     rest = rest.slice(0, -1);
+  } else if (rest.endsWith("##")) {
+    accidental = 2;
+    rest = rest.slice(0, -2);
   } else if (rest.endsWith("#")) {
     accidental = 1;
     rest = rest.slice(0, -1);

@@ -16,8 +16,10 @@ import { REGISTERS, Register, withRegister } from "@/shared/music/notes";
 import {
   SCALE_ROOTS,
   SCALE_TYPES,
+  ScaleNote,
   ScaleTypeId,
   generateScale,
+  scaleRootName,
   semitoneToFrequency,
   semitoneToName,
 } from "@/shared/music/theory";
@@ -86,18 +88,21 @@ export const Scales = ({ instrument }: ScalesProps) => {
   const fingeringAvailable = instrument.notes.includes(chartNote);
   const isWide = instrument.layout === "wide";
 
+  const frequency = (n: ScaleNote) =>
+    semitoneToFrequency(n.semitone + (instrument.transpose ?? 0));
+
   const playScale = () => {
-    playSequence(scale.map((n) => semitoneToFrequency(n.semitone)));
+    playSequence(scale.map(frequency));
   };
 
   const playCurrent = () => {
-    if (current) playFrequency(semitoneToFrequency(current.semitone));
+    if (current) playFrequency(frequency(current));
   };
 
   const goTo = (next: number) => {
     const clamped = Math.max(0, Math.min(scale.length - 1, next));
     setIndex(clamped);
-    playFrequency(semitoneToFrequency(scale[clamped].semitone));
+    playFrequency(frequency(scale[clamped]));
   };
 
   const markReviewed = (known: boolean) => {
@@ -124,7 +129,7 @@ export const Scales = ({ instrument }: ScalesProps) => {
             <SelectContent>
               {SCALE_ROOTS.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {r}
+                  {scaleRootName(r, type)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -278,29 +283,31 @@ export const Scales = ({ instrument }: ScalesProps) => {
         </section>
 
         {/* Fingering for the current note */}
-        <aside
-          className={cn(
-            "flex min-h-0 flex-col items-center p-4",
-            isWide ? "w-full shrink-0" : "shrink-0 lg:w-72",
-          )}
-        >
-          <h3 className="mb-3 shrink-0 text-3xl font-semibold text-foreground">
-            {current?.name}
-          </h3>
-          <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-            {fingeringAvailable ? (
-              <instrument.NoteChart
-                note={chartNote}
-                height={isWide ? 200 : 650}
-                darkMode={darkMode}
-              />
-            ) : (
-              <p className="max-w-48 text-center text-sm text-muted-foreground">
-                {t("scales.noFingering")}
-              </p>
+        {!instrument.chordCharts && (
+          <aside
+            className={cn(
+              "flex min-h-0 flex-col items-center p-4",
+              isWide ? "w-full shrink-0" : "shrink-0 lg:w-72",
             )}
-          </div>
-        </aside>
+          >
+            <h3 className="mb-3 shrink-0 text-3xl font-semibold text-foreground">
+              {current?.name}
+            </h3>
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+              {fingeringAvailable ? (
+                <instrument.NoteChart
+                  note={chartNote}
+                  height={isWide ? 200 : 650}
+                  darkMode={darkMode}
+                />
+              ) : (
+                <p className="max-w-48 text-center text-sm text-muted-foreground">
+                  {t("scales.noFingering")}
+                </p>
+              )}
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );

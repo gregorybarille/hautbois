@@ -50,6 +50,7 @@ export const horn: InstrumentConfig = {
   labelKey: "instruments.horn",
   notes: Object.keys(HORN_FINGERINGS),
   layout: "tall",
+  transpose: -7,
   NoteChart: ({ note, darkMode }) => (
     <ValveChart
       valves={["T", "1", "2", "3"]}

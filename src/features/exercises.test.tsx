@@ -5,9 +5,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import "@/shared/i18n/config";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppShell } from "@/shared/components";
+import { RhythmNotation } from "@/shared/components/music/RhythmNotation";
 import { INSTRUMENTS } from "@/shared/instruments";
-import { loadHistory } from "@/shared/progress/history";
-import { saveDeck } from "@/shared/srs/scheduler";
+import { currentStreak, loadHistory, recordSession } from "@/shared/progress/history";
+import { semitoneToFrequency } from "@/shared/music/theory";
+import { review, saveDeck, weakItems } from "@/shared/srs/scheduler";
 import * as synth from "@/shared/audio/synth";
 import { ThemeProvider } from "@/shared/theme/ThemeProvider";
 import { EarTraining } from "./ear-training";
@@ -37,7 +40,11 @@ let host: HTMLElement;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   vi.stubGlobal("SpeechRecognition", FakeRecognition);
   vi.stubGlobal("AudioContext", undefined);
   vi.stubGlobal(
@@ -80,7 +87,7 @@ const staffScroller = () =>
 const micButton = () => host.querySelector(".lucide-mic")!.closest("button")!;
 
 test("score flashcards: the microphone stops when the round ends", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(micButton());
   for (let i = 0; i < 10; i++) click(button("Do"));
   expect(host.textContent).toContain("Exercice terminé");
@@ -90,7 +97,7 @@ test("score flashcards: the microphone stops when the round ends", () => {
 });
 
 test("score flashcards: silence keeps voice input on", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(micButton());
   act(() => {
     FakeRecognition.last.onerror({ error: "no-speech" });
@@ -101,7 +108,7 @@ test("score flashcards: silence keeps voice input on", () => {
 });
 
 test("score flashcards: an unfinished round is logged once on leaving", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(button("Do"));
   click(button("Do"));
   show(null);
@@ -109,7 +116,7 @@ test("score flashcards: an unfinished round is logged once on leaving", () => {
 });
 
 test("score flashcards: drawing new notes keeps the answers for one session", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(button("Do"));
   click(button("Générer de nouvelles notes"));
   expect(loadHistory()).toEqual([]);
@@ -118,7 +125,7 @@ test("score flashcards: drawing new notes keeps the answers for one session", ()
 });
 
 test("score flashcards: a finished round is logged once", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   for (let i = 0; i < 10; i++) click(button("Do"));
   show(null);
   expect(loadHistory()).toMatchObject([{ exercise: "score", total: 10 }]);
@@ -126,7 +133,7 @@ test("score flashcards: a finished round is logged once", () => {
 
 test("score flashcards: the staff follows the theme and the current note", () => {
   localStorage.setItem("hautbois-theme", "dark");
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   const scroller = staffScroller();
   const box = scroller.parentElement!;
   expect(box.style.backgroundColor).toBe("rgb(15, 23, 42)");
@@ -176,7 +183,7 @@ test("ear training: feedback stays when its interval is switched off", () => {
 });
 
 test("progress: shows the round that was just left", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(button("Do"));
   show(<ProgressView instrument={INSTRUMENTS.flute} onNavigate={() => {}} />);
   expect(host.textContent).toContain("1 sessions");
@@ -245,7 +252,7 @@ const hide = (state: string) => {
 };
 
 test("a hidden or closed tab saves the round, still as one session", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(button("Do"));
   hide("hidden");
   expect(loadHistory()).toMatchObject([{ exercise: "score", total: 1 }]);
@@ -256,7 +263,7 @@ test("a hidden or closed tab saves the round, still as one session", () => {
 });
 
 test("score flashcards: icon buttons have a name", () => {
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   expect(button("Activer la dictée vocale")).toBeTruthy();
 });
 
@@ -281,7 +288,7 @@ test.each(["null", '{"a":1}', "[null]", "5"])(
     for (const screen of [
       <ProgressView {...props} />,
       <Review {...props} />,
-      <ScoreFlashcards />,
+      <ScoreFlashcards instrument={INSTRUMENTS.oboe} />,
       <EarTraining />,
       <RhythmTrainer />,
     ]) {
@@ -299,7 +306,7 @@ test("scales: grading shows when the scale comes back", () => {
 
 test("a round left open overnight keeps the day it was played", () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 0, 5, 23) });
-  show(<ScoreFlashcards />);
+  show(<ScoreFlashcards instrument={INSTRUMENTS.oboe} />);
   click(button("Do"));
   hide("hidden");
   const monday = loadHistory();
@@ -341,4 +348,153 @@ test("review: an interval following a scale is not silenced", () => {
   calls.length = 0;
   click(button("Su"));
   expect(calls).toEqual(["stop", "play"]);
+});
+
+test("scales: the guitar's chord charts are not shown as note fingerings", () => {
+  show(<Scales instrument={INSTRUMENTS.guitar} />);
+  expect(host.querySelector("aside")).toBeNull();
+  show(<Scales instrument={INSTRUMENTS.piano} />);
+  expect(host.querySelector("aside")).not.toBeNull();
+});
+
+test.each([
+  ["oboe", 0],
+  ["trumpet", -2],
+  ["horn", -7],
+] as const)("%s: written notes play at sounding pitch", (id, shift) => {
+  vi.stubGlobal("AudioContext", class {});
+  const note = vi.spyOn(synth, "playFrequency").mockImplementation(() => {});
+  const sequence = vi.spyOn(synth, "playSequence").mockReturnValue(0);
+  const instrument = INSTRUMENTS[id];
+  const middleDo = semitoneToFrequency(shift);
+
+  show(<Scales instrument={instrument} />);
+  click(button("Écouter la gamme"));
+  expect(sequence.mock.lastCall![0][0]).toBeCloseTo(middleDo);
+  click(button("Écouter la note"));
+  expect(note).toHaveBeenLastCalledWith(middleDo);
+  click(button("Note suivante"));
+  expect(note).toHaveBeenLastCalledWith(semitoneToFrequency(2 + shift));
+
+  saveDeck("srs2-notes", { Do: { box: 0, due: 1, reps: 1, lapses: 0 } });
+  show(<ScoreFlashcards instrument={instrument} />);
+  click(button("Écouter la note"));
+  expect(note).toHaveBeenLastCalledWith(middleDo);
+
+  const later = { box: 1, due: Date.now() + 1e9, reps: 1, lapses: 0 };
+  const all = (ids: string[]) => Object.fromEntries(ids.map((i) => [i, later]));
+  saveDeck("srs2-notes", all(["Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"]));
+  saveDeck("srs2-intervals", all(Array.from({ length: 12 }, (_, i) => String(i + 1))));
+  saveDeck("srs2-scales", { "Do|major": { ...later, due: 1 } });
+  show(<Review instrument={{ ...instrument, notes: [] }} onNavigate={() => {}} />);
+  click(button("Révéler"));
+  click(button("Écouter la gamme"));
+  expect(sequence.mock.lastCall![0][0]).toBeCloseTo(middleDo);
+});
+
+test("review: a scale saved as Sol# major is shown as La♭", () => {
+  const later = { box: 1, due: Date.now() + 1e9, reps: 1, lapses: 0 };
+  const all = (ids: string[]) => Object.fromEntries(ids.map((i) => [i, later]));
+  saveDeck("srs2-notes", all(["Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"]));
+  saveDeck("srs2-intervals", all(Array.from({ length: 12 }, (_, i) => String(i + 1))));
+  saveDeck("srs2-scales", { "Sol# Grave|major": { ...later, due: 1 } });
+  show(<Review instrument={{ ...INSTRUMENTS.oboe, notes: [] }} onNavigate={() => {}} />);
+  expect(host.textContent).toContain("La♭ Grave Majeure");
+});
+
+test("progress: a long streak survives many sessions a day", () => {
+  const day = 24 * 3600 * 1000;
+  const now = new Date().setHours(12, 0, 0, 0);
+  localStorage.setItem(
+    "hautbois-progress",
+    JSON.stringify(
+      Array.from({ length: 2000 }, (_, i) => ({
+        exercise: "rhythm",
+        at: now - Math.floor((1999 - i) / 20) * day,
+        correct: 4,
+        total: 4,
+      })),
+    ),
+  );
+  recordSession("rhythm", 4, 4);
+  expect(currentStreak(loadHistory())).toBe(100);
+});
+
+test("progress: only notes with a mistake are to work on", () => {
+  review("srs2-notes", "Do", true);
+  review("srs2-notes", "Ré", false);
+  expect(weakItems("srs2-notes", 3)).toEqual(["Ré"]);
+});
+
+test("rhythm: an off-beat's rest sits on the beat, clear of its note", () => {
+  show(
+    <RhythmNotation
+      pattern={{ beats: [[0.5]], cellIds: ["offbeat"], onsets: [0.5] }}
+      activeBeat={null}
+      onsetStatus={() => null}
+    />,
+  );
+  const x = (tag: string) => Number(host.querySelector(tag)!.getAttribute("cx"));
+  expect(x("ellipse") - x("circle")).toBeGreaterThan(24);
+});
+
+test("phone menu: focus moves in, and back to its button on Escape", async () => {
+  show(
+    <AppShell
+      view="home"
+      onViewChange={() => {}}
+      instrumentId="oboe"
+      onInstrumentChange={() => {}}
+    >
+      {null}
+    </AppShell>,
+  );
+  const opener = button("Ouvrir le menu");
+  opener.focus();
+  click(opener);
+  const menu = document.querySelector('[role="dialog"]')!;
+  expect(menu.contains(document.activeElement)).toBe(true);
+  act(() => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("name cards: the fingering window closes in French, back to its button", async () => {
+  show(<NameFlashcards instrument={INSTRUMENTS.trumpet} />);
+  const opener = button("Voir le doigté");
+  opener.focus();
+  click(opener);
+  const close = [...document.querySelectorAll('[role="dialog"] button')].find(
+    (b) => b.textContent === "Fermer",
+  )!;
+  expect(close).toBeDefined();
+  click(close);
+  await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("phone menu: closes when the screen becomes wide enough for the sidebar", () => {
+  let widen = () => {};
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: (_: string, fn: () => void) => (widen = fn),
+    removeEventListener: () => {},
+  }));
+  show(
+    <AppShell
+      view="home"
+      onViewChange={() => {}}
+      instrumentId="oboe"
+      onInstrumentChange={() => {}}
+    >
+      {null}
+    </AppShell>,
+  );
+  click(button("Ouvrir le menu"));
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  act(() => widen());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

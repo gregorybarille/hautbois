@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { useTheme } from "@/shared/theme/ThemeProvider";
 import { InstrumentConfig } from "../../shared/instruments";
@@ -38,11 +39,6 @@ export const NameFlashcards = ({ instrument }: NameFlashcardsProps) => {
 
     setCurrentNote(NOTES[nextIndex]);
     setIsFingeringVisible(false);
-  };
-
-  const toggleFingering = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsFingeringVisible(!isFingeringVisible);
   };
 
   const renderNoteDisplay = (noteStr: string) => {
@@ -76,36 +72,36 @@ export const NameFlashcards = ({ instrument }: NameFlashcardsProps) => {
         {t("menu.nameFlashcards.title")}
       </h2>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <Card
-          onClick={nextNote}
-          className="relative flex aspect-[4/3] max-h-[60vh] w-full cursor-pointer items-center justify-center p-0 transition-colors select-none hover:border-primary/40"
-        >
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            onClick={toggleFingering}
-            aria-label={t("common.showFingering")}
-            className="absolute top-4 right-4 z-10 rounded-full text-blue-600 dark:text-blue-400"
-          >
-            <Info className="size-6" />
-          </Button>
-
-          <span className="text-7xl leading-none font-black text-blue-600 sm:text-8xl dark:text-blue-400">
-            {renderNoteDisplay(currentNote)}
-          </span>
-
-          {/* No onClick: the click bubbles up to the card. */}
-          <Button
-            variant="ghost"
-            className="absolute bottom-4 tracking-widest text-muted-foreground uppercase"
-          >
-            {t("common.next")}
-          </Button>
-        </Card>
-      </div>
-
       <Dialog open={isFingeringVisible} onOpenChange={setIsFingeringVisible}>
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <Card
+            onClick={nextNote}
+            className="relative flex aspect-[4/3] max-h-[60vh] w-full cursor-pointer items-center justify-center p-0 transition-colors select-none hover:border-primary/40"
+          >
+            <DialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={t("common.showFingering")}
+                className="absolute top-4 right-4 z-10 rounded-full text-blue-600 dark:text-blue-400"
+              >
+                <Info className="size-6" />
+              </Button>
+            </DialogTrigger>
+            <span className="text-7xl leading-none font-black text-blue-600 sm:text-8xl dark:text-blue-400">
+              {renderNoteDisplay(currentNote)}
+            </span>
+            {/* No onClick: the click bubbles up to the card. */}
+            <Button
+              variant="ghost"
+              className="absolute bottom-4 tracking-widest text-muted-foreground uppercase"
+            >
+              {t("common.next")}
+            </Button>
+          </Card>
+        </div>
+
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-xl">

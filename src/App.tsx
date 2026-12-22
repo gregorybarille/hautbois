@@ -33,7 +33,7 @@ function App() {
       onInstrumentChange={setInstrumentId}
     >
       {view === "home" && <Home onNavigate={setView} />}
-      {view === "scoreFlashcards" && <ScoreFlashcards />}
+      {view === "scoreFlashcards" && <ScoreFlashcards instrument={instrument} />}
       {view === "nameFlashcards" && (
         <NameFlashcards key={instrument.id} instrument={instrument} />
       )}
